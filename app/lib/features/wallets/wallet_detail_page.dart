@@ -1,0 +1,630 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/database/database.dart';
+import '../../core/database/enums.dart';
+import '../../core/ledger/ledger_models.dart';
+import '../../core/ledger/views.dart';
+import '../../core/money/money.dart';
+import '../../core/money/money_format.dart';
+import '../../core/providers/app_providers.dart';
+import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/amount_text.dart';
+import '../../shared/widgets/form_fields.dart';
+import '../../shared/widgets/surfaces.dart';
+import '../../shared/widgets/transaction_tile.dart';
+import '../../shared/widgets/wallet_card.dart';
+
+/// Everything about one wallet (§3.5), plus the two operations that belong
+/// here rather than in a global menu: recording a movement from this wallet,
+/// and reconciling it against what the operator actually shows.
+class WalletDetailPage extends ConsumerStatefulWidget {
+  const WalletDetailPage({super.key, required this.walletId});
+
+  final String walletId;
+
+  @override
+  ConsumerState<WalletDetailPage> createState() => _WalletDetailPageState();
+}
+
+class _WalletDetailPageState extends ConsumerState<WalletDetailPage> {
+  bool _revealIdentifier = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final hidden = !ref.watch(balanceVisibleProvider);
+    final wallet = ref.watch(walletProvider(widget.walletId)).value;
+    final stats = ref.watch(walletStatsProvider(widget.walletId)).value;
+    final txs = ref.watch(walletTransactionsProvider(widget.walletId)).value ??
+        const <TxView>[];
+
+    if (wallet == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: const EmptyState(
+          icon: Icons.search_off_rounded,
+          title: 'Portefeuille introuvable',
+          message: 'Ce portefeuille a peut-être été supprimé.',
+        ),
+      );
+    }
+
+    final s = stats ?? WalletStats.empty(wallet.row.currencyCode);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(wallet.name),
+        actions: [
+          VisibilityToggle(
+            visible: !hidden,
+            onToggle: () => ref.read(balanceVisibleProvider.notifier).toggle(),
+          ),
+          PopupMenuButton<String>(
+            onSelected: (v) => _onMenu(v, wallet),
+            itemBuilder: (_) => [
+              const PopupMenuItem(
+                value: 'edit',
+                child: Row(children: [
+                  Icon(Icons.edit_outlined, size: 18),
+                  SizedBox(width: Gap.md),
+                  Text('Modifier'),
+                ]),
+              ),
+              const PopupMenuItem(
+                value: 'reconcile',
+                child: Row(children: [
+                  Icon(Icons.rule_rounded, size: 18),
+                  SizedBox(width: Gap.md),
+                  Text('Rapprocher le solde'),
+                ]),
+              ),
+              PopupMenuItem(
+                value: 'archive',
+                child: Row(children: [
+                  Icon(
+                    wallet.row.isArchived
+                        ? Icons.unarchive_outlined
+                        : Icons.archive_outlined,
+                    size: 18,
+                  ),
+                  const SizedBox(width: Gap.md),
+                  Text(wallet.row.isArchived ? 'Restaurer' : 'Archiver'),
+                ]),
+              ),
+            ],
+          ),
+          const SizedBox(width: Gap.xs),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 110),
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Gap.xl),
+            child: WalletCard(
+              wallet: wallet,
+              hidden: hidden,
+              revealIdentifier: _revealIdentifier,
+              onToggleIdentifier: wallet.primaryIdentifier == null
+                  ? null
+                  : () => setState(() => _revealIdentifier = !_revealIdentifier),
+            ),
+          ),
+
+          // ── Quick actions ────────────────────────────────────────────
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.lg, Gap.xl, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _ActionButton(
+                    icon: Icons.arrow_outward_rounded,
+                    label: 'Dépense',
+                    color: context.expenseColor,
+                    onTap: () => context.push(
+                      '/tx/new?type=${TxType.expense.name}&wallet=${wallet.id}',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: Gap.sm),
+                Expanded(
+                  child: _ActionButton(
+                    icon: Icons.south_west_rounded,
+                    label: 'Revenu',
+                    color: context.incomeColor,
+                    onTap: () => context.push(
+                      '/tx/new?type=${TxType.income.name}&wallet=${wallet.id}',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: Gap.sm),
+                Expanded(
+                  child: _ActionButton(
+                    icon: Icons.swap_horiz_rounded,
+                    label: 'Transfert',
+                    color: context.transferColor,
+                    onTap: () => context.push(
+                      '/tx/new?type=${TxType.transfer.name}&wallet=${wallet.id}',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // ── Breakdown ────────────────────────────────────────────────
+          const SectionHeader(
+            'Décomposition du solde',
+            subtitle: 'Solde initial + crédits − débits',
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Gap.xl),
+            child: FinCard(
+              child: Column(
+                children: [
+                  _row(context, 'Solde initial', s.initial, hidden),
+                  _divider(context),
+                  _row(context, 'Revenus encaissés', s.income, hidden,
+                      color: context.incomeColor, sign: '+'),
+                  _row(context, 'Transferts entrants', s.transferIn, hidden,
+                      color: context.transferColor, sign: '+'),
+                  _divider(context),
+                  _row(context, 'Dépenses et retraits', s.expense, hidden,
+                      color: context.expenseColor, sign: '−'),
+                  _row(context, 'Transferts sortants', s.transferOut, hidden,
+                      color: context.transferColor, sign: '−'),
+                  _row(context, 'Frais payés', s.fees, hidden,
+                      color: context.feeColor, sign: '−'),
+                  _divider(context),
+                  Padding(
+                    padding: const EdgeInsets.only(top: Gap.xs),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text('Solde actuel',
+                              style: context.text.titleSmall),
+                        ),
+                        AmountText(
+                          s.current,
+                          hidden: hidden,
+                          style: context.text.titleLarge,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          if (s.fees.isPositive)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.md, Gap.xl, 0),
+              child: FinCard(
+                color: context.feeColor
+                    .withValues(alpha: context.isDark ? 0.12 : 0.07),
+                border: false,
+                child: Row(
+                  children: [
+                    Icon(Icons.bolt_rounded, size: 18, color: context.feeColor),
+                    const SizedBox(width: Gap.md),
+                    Expanded(
+                      child: Text(
+                        'Les frais de ce portefeuille vous ont coûté '
+                        '${MoneyFormat.amount(s.fees)} '
+                        '${s.expense.isPositive ? '(${MoneyFormat.percent(s.fees.ratioTo(s.expense), digits: 1)} de vos dépenses)' : ''}.',
+                        style: context.text.bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+          // ── Identity ─────────────────────────────────────────────────
+          const SectionHeader('Informations'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Gap.xl),
+            child: FinCard(
+              child: Column(
+                children: [
+                  _info(context, 'Propriétaire', wallet.owner.fullName,
+                      icon: Icons.person_outline_rounded,
+                      onTap: () => context.push('/persons/${wallet.owner.id}')),
+                  _info(context, 'Type', wallet.type.label,
+                      icon: Icons.category_outlined),
+                  if (wallet.row.providerName?.isNotEmpty == true)
+                    _info(context, 'Opérateur', wallet.row.providerName!,
+                        icon: Icons.business_outlined),
+                  _info(context, 'Devise',
+                      '${wallet.row.currencyCode} · ${wallet.balance.currency.name}',
+                      icon: Icons.payments_outlined),
+                  for (final id in wallet.identifiers)
+                    _info(
+                      context,
+                      IdentifierType.parse(id.identifierType).label,
+                      _revealIdentifier
+                          ? id.identifierValue
+                          : WalletView.maskIdentifier(id.identifierValue),
+                      icon: IdentifierType.parse(id.identifierType).icon,
+                      trailing: IconButton(
+                        onPressed: () => setState(
+                            () => _revealIdentifier = !_revealIdentifier),
+                        icon: Icon(
+                          _revealIdentifier
+                              ? Icons.visibility_off_rounded
+                              : Icons.visibility_rounded,
+                          size: 18,
+                        ),
+                      ),
+                    ),
+                  if (wallet.holderName != null)
+                    _info(context, 'Nom sur le compte', wallet.holderName!,
+                        icon: Icons.person_pin_rounded),
+                  if (wallet.row.purpose?.isNotEmpty == true)
+                    _info(context, 'Objectif', wallet.row.purpose!,
+                        icon: Icons.flag_outlined),
+                  if (wallet.row.description?.isNotEmpty == true)
+                    _info(context, 'Description', wallet.row.description!,
+                        icon: Icons.notes_rounded),
+                  _info(context, 'Opérations', '${s.txCount}',
+                      icon: Icons.receipt_long_outlined, last: true),
+                ],
+              ),
+            ),
+          ),
+
+          // ── History ──────────────────────────────────────────────────
+          SectionHeader(
+            'Historique',
+            subtitle: txs.isEmpty ? null : '${txs.length} opération${txs.length > 1 ? 's' : ''}',
+            actionLabel: txs.isEmpty ? null : 'Filtrer',
+            onAction: () {
+              ref.read(txFilterProvider.notifier).setWallet(wallet.id);
+              context.push('/history');
+            },
+          ),
+          if (txs.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Gap.xl),
+              child: FinCard(
+                child: Text(
+                  'Aucune opération sur ce portefeuille pour le moment.',
+                  style: context.text.bodyMedium,
+                ),
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Gap.xl),
+              child: Column(
+                children: buildGroupedTransactions(
+                  items: txs,
+                  hidden: hidden,
+                  walletContext: wallet.id,
+                  onTap: (tx) => context.push('/tx/${tx.id}'),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _divider(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: Gap.sm),
+        child: Divider(color: context.c.outlineVariant),
+      );
+
+  Widget _row(
+    BuildContext context,
+    String label,
+    Money value,
+    bool hidden, {
+    Color? color,
+    String? sign,
+  }) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(
+          children: [
+            if (sign != null) ...[
+              SizedBox(
+                width: 14,
+                child: Text(
+                  sign,
+                  style: context.text.labelLarge?.copyWith(color: color),
+                ),
+              ),
+            ],
+            Expanded(
+              child: Text(label, style: context.text.bodyMedium),
+            ),
+            AmountText(
+              value,
+              hidden: hidden,
+              withCode: false,
+              style: context.text.labelLarge,
+              color: color,
+            ),
+          ],
+        ),
+      );
+
+  Widget _info(
+    BuildContext context,
+    String label,
+    String value, {
+    IconData? icon,
+    VoidCallback? onTap,
+    Widget? trailing,
+    bool last = false,
+  }) =>
+      Column(
+        children: [
+          InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(Radii.sm),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: Gap.sm),
+              child: Row(
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 18, color: context.c.onSurfaceVariant),
+                    const SizedBox(width: Gap.md),
+                  ],
+                  Expanded(child: Text(label, style: context.text.bodyMedium)),
+                  Flexible(
+                    child: Text(
+                      value,
+                      textAlign: TextAlign.end,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.labelLarge,
+                    ),
+                  ),
+                  ?trailing,
+                  if (onTap != null)
+                    Icon(Icons.chevron_right_rounded,
+                        size: 18, color: context.c.onSurfaceVariant),
+                ],
+              ),
+            ),
+          ),
+          if (!last) Divider(color: context.c.outlineVariant, height: 1),
+        ],
+      );
+
+  Future<void> _onMenu(String value, WalletView wallet) async {
+    switch (value) {
+      case 'edit':
+        context.push('/wallets/${wallet.id}/edit');
+      case 'reconcile':
+        await _reconcile(wallet);
+      case 'archive':
+        await _toggleArchive(wallet);
+    }
+  }
+
+  /// BR-017: archiving keeps every operation on file. Nothing is deleted.
+  Future<void> _toggleArchive(WalletView wallet) async {
+    final archiving = !wallet.row.isArchived;
+    if (archiving) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Archiver ce portefeuille ?'),
+          content: const Text(
+            'Il disparaîtra des listes et du patrimoine total, mais tout son '
+            'historique est conservé et reste consultable.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Archiver'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+
+    final db = ref.read(databaseProvider);
+    await (db.update(db.wallets)..where((w) => w.id.equals(wallet.id))).write(
+      WalletsCompanion(
+        isArchived: Value(archiving),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+    await db.logAudit(
+      entity: 'wallet',
+      entityId: wallet.id,
+      action: archiving ? 'archive' : 'restore',
+    );
+  }
+
+  /// §11.6 — compare the computed balance with what EcoCash, Lumicash or the
+  /// bank actually shows, and post the gap as a traceable correction rather
+  /// than overwriting the balance.
+  Future<void> _reconcile(WalletView wallet) async {
+    final controller = TextEditingController();
+    final reason = TextEditingController();
+
+    final result = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+        child: StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final declared = parseAmount(
+                  controller.text,
+                  wallet.row.currencyCode,
+                ) ??
+                Money.zero(wallet.row.currencyCode);
+            final gap = declared - wallet.balance;
+
+            return SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(Gap.xl, 0, Gap.xl, Gap.xl),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Rapprochement du solde',
+                        style: ctx.text.titleLarge),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Saisissez le solde que ${wallet.name} affiche réellement. '
+                      'L’écart sera enregistré comme une correction tracée.',
+                      style: ctx.text.bodySmall,
+                    ),
+                    const SizedBox(height: Gap.xl),
+                    FinCard(
+                      color: ctx.c.surfaceContainerHighest,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text('Solde calculé par FinTrack',
+                                style: ctx.text.bodyMedium),
+                          ),
+                          AmountText(wallet.balance,
+                              style: ctx.text.titleSmall),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: Gap.xl),
+                    AmountField(
+                      controller: controller,
+                      currencyCode: wallet.row.currencyCode,
+                      label: 'Solde réel affiché',
+                      autofocus: true,
+                      onChanged: (_) => setSheetState(() {}),
+                    ),
+                    if (controller.text.isNotEmpty) ...[
+                      const SizedBox(height: Gap.lg),
+                      FinCard(
+                        color: gap.isZero
+                            ? ctx.incomeColor.withValues(alpha: 0.1)
+                            : ctx.feeColor.withValues(alpha: 0.1),
+                        border: false,
+                        child: Row(
+                          children: [
+                            Icon(
+                              gap.isZero
+                                  ? Icons.check_circle_rounded
+                                  : Icons.warning_amber_rounded,
+                              size: 18,
+                              color: gap.isZero
+                                  ? ctx.incomeColor
+                                  : ctx.feeColor,
+                            ),
+                            const SizedBox(width: Gap.md),
+                            Expanded(
+                              child: Text(
+                                gap.isZero
+                                    ? 'Les soldes concordent, aucune correction n’est nécessaire.'
+                                    : 'Écart de ${MoneyFormat.amount(gap, signed: true)} '
+                                        'à enregistrer comme correction.',
+                                style: ctx.text.bodySmall,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (!gap.isZero && controller.text.isNotEmpty) ...[
+                      const SizedBox(height: Gap.lg),
+                      FinTextField(
+                        controller: reason,
+                        label: 'Motif de la correction',
+                        hint: 'Opération oubliée, frais non enregistrés…',
+                        icon: Icons.help_outline_rounded,
+                        onChanged: (_) => setSheetState(() {}),
+                      ),
+                    ],
+                    const SizedBox(height: Gap.xxl),
+                    FilledButton(
+                      onPressed: controller.text.isEmpty ||
+                              gap.isZero ||
+                              reason.text.trim().isEmpty
+                          ? null
+                          : () => Navigator.of(ctx).pop(true),
+                      child: const Text('Enregistrer la correction'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+
+    if (result == true && mounted) {
+      final declared =
+          parseAmount(controller.text, wallet.row.currencyCode)!;
+      final gap = declared - wallet.balance;
+      try {
+        await ref.read(ledgerProvider).post(
+              AdjustmentDraft(
+                walletId: wallet.id,
+                delta: gap,
+                date: DateTime.now(),
+                reason: reason.text.trim(),
+                description: 'Rapprochement de ${wallet.name}',
+              ),
+            );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Correction enregistrée.')),
+        );
+      } on LedgerException catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
+
+    controller.dispose();
+    reason.dispose();
+  }
+}
+
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => FinCard(
+        onTap: onTap,
+        padding: const EdgeInsets.symmetric(vertical: Gap.md),
+        child: Column(
+          children: [
+            Icon(icon, size: 20, color: color),
+            const SizedBox(height: Gap.xs),
+            Text(
+              label,
+              style: context.text.labelMedium,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      );
+}

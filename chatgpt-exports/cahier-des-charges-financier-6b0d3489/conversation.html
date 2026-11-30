@@ -1,0 +1,1870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cahier des charges financier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>:root {
+  --ink: #14212b;
+  --muted: #5b6b78;
+  --line: #c9d5df;
+  --paper: #f7fafc;
+  --author-bg: #dfeaf7;
+  --author-ink: #1e3a5f;
+  --assistant-bg: #ffffff;
+  --assistant-ink: #0f3d38;
+  --tool-bg: #f3efe6;
+  --tool-ink: #6b5420;
+  --accent: #0f766e;
+  --shadow: 0 10px 30px rgba(20, 33, 43, 0.08);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--ink);
+  font: 16px/1.55 "Source Sans 3", sans-serif;
+  background: #d9e3ea;
+}
+.atmosphere {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 480px at 12% -10%, rgba(15, 118, 110, 0.18), transparent 60%),
+    radial-gradient(700px 420px at 100% 0%, rgba(30, 58, 95, 0.16), transparent 55%),
+    linear-gradient(180deg, #e7eef3 0%, #d5e0e8 100%);
+  z-index: 0;
+}
+.page {
+  position: relative;
+  z-index: 1;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem 4.5rem;
+}
+.header {
+  margin-bottom: 1.5rem;
+  padding: 1.4rem 1.5rem 1.2rem;
+  border: 1px solid rgba(201, 213, 223, 0.9);
+  border-radius: 1.25rem;
+  background: rgba(247, 250, 252, 0.88);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow);
+}
+.eyebrow {
+  margin: 0 0 0.35rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+.header h1 {
+  margin: 0 0 0.9rem;
+  font-family: Fraunces, Georgia, serif;
+  font-size: clamp(1.6rem, 3vw, 2.15rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.meta {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.35rem;
+}
+.meta li {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr;
+  gap: 0.6rem;
+  font-size: 0.92rem;
+  color: var(--ink);
+  word-break: break-word;
+}
+.meta li span {
+  color: var(--muted);
+  font-weight: 600;
+}
+.meta a { color: #1d4f91; text-decoration: none; }
+.meta a:hover { text-decoration: underline; }
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1.1rem;
+  padding-top: 0.95rem;
+  border-top: 1px solid var(--line);
+}
+.count {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+.toolbar-actions { display: flex; gap: 0.5rem; }
+.toolbar button {
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 0.45rem 0.95rem;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.88rem;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.toolbar button:hover {
+  background: #eef5f8;
+  transform: translateY(-1px);
+}
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.message { display: flex; width: 100%; }
+.message.role-author { justify-content: flex-end; }
+.message.role-assistant,
+.message.role-tool,
+.message.role-other { justify-content: flex-start; }
+.bubble {
+  width: min(100%, 680px);
+  border-radius: 1.1rem;
+  border: 1px solid transparent;
+  padding: 0.85rem 1rem 0.75rem;
+  box-shadow: var(--shadow);
+}
+.role-author .bubble {
+  background: var(--author-bg);
+  border-color: #c5d6ea;
+  border-bottom-right-radius: 0.35rem;
+}
+.role-assistant .bubble {
+  background: var(--assistant-bg);
+  border-color: #d5e1e8;
+  border-bottom-left-radius: 0.35rem;
+}
+.role-tool .bubble,
+.role-other .bubble {
+  background: var(--tool-bg);
+  border-color: #e2d7bf;
+  width: min(100%, 640px);
+}
+.role-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.35rem;
+}
+.role {
+  font-family: Fraunces, Georgia, serif;
+  font-weight: 700;
+  font-size: 1.02rem;
+}
+.role-author .role { color: var(--author-ink); }
+.role-assistant .role { color: var(--assistant-ink); }
+.role-tool .role,
+.role-other .role { color: var(--tool-ink); }
+.index {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+  opacity: 0.8;
+}
+.message-body > summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  padding: 0.35rem 0.15rem;
+  border-radius: 0.55rem;
+}
+.message-body > summary::-webkit-details-marker { display: none; }
+.message-body > summary:hover { background: rgba(20, 33, 43, 0.04); }
+.chevron {
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-top: 0.45rem;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform 0.18s ease;
+  flex: 0 0 auto;
+}
+.message-body[open] > summary .chevron { transform: rotate(45deg); }
+.preview {
+  flex: 1;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+.toggle-hint {
+  flex: 0 0 auto;
+  margin-top: 0.1rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.message-body[open] > summary .toggle-hint { content: "hide"; }
+.message-body[open] > summary .toggle-hint::after { }
+.message-body[open] > summary .toggle-hint { visibility: hidden; position: relative; }
+.message-body[open] > summary .toggle-hint::before {
+  visibility: visible;
+  content: "hide";
+  position: absolute;
+  right: 0;
+}
+.content {
+  margin-top: 0.55rem;
+  padding: 0.85rem 0.15rem 0.25rem;
+  border-top: 1px solid rgba(201, 213, 223, 0.85);
+  animation: rise 0.18s ease;
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.98rem;
+}
+.asset { margin: 0.65rem 0 0; }
+.asset img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.7rem;
+  border: 1px solid var(--line);
+}
+.file-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: 0.55rem;
+  background: #eef5f8;
+  color: #1d4f91;
+  text-decoration: none;
+  font-weight: 600;
+}
+.file-link:hover { text-decoration: underline; }
+.missing {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+  font-style: italic;
+  font-size: 0.92rem;
+}
+.export-credit {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(201, 213, 223, 0.9);
+  text-align: center;
+}
+.export-credit a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.export-credit a:hover {
+  color: var(--author-ink);
+}
+
+.export-credit p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  letter-spacing: 0.02em;
+}
+@media (max-width: 640px) {
+  .page { padding: 1.25rem 0.85rem 3rem; }
+  .header { padding: 1.1rem; border-radius: 1rem; }
+  .meta li { grid-template-columns: 1fr; gap: 0.1rem; }
+  .bubble { width: 100%; }
+}</style>
+</head>
+<body>
+  <div class="atmosphere" aria-hidden="true"></div>
+  <main class="page">
+    <header class="header">
+      <p class="eyebrow">ChatGPT export</p>
+      <h1>Cahier des charges financier</h1>
+      <ul class="meta"><li><span>Author</span>User</li><li><span>Source</span><a href="https://chatgpt.com/g/g-p-6b0d492a5e308191be1154466a4d97fe/c/6b0d3489-c5ac-83ea-bf29-47f618b90092">https://chatgpt.com/g/g-p-6b0d492a5e308191be1154466a4d97fe/c/6b0d3489-c5ac-83ea-bf29-47f618b90092</a></li><li><span>Created</span>2026-11-30T08:32:10.795Z</li><li><span>Updated</span>2026-11-30T10:00:12.676Z</li><li><span>Exported</span>2026-11-30T10:48:31.788Z</li></ul>
+      <div class="toolbar">
+        <span class="count">2 messages</span>
+        <div class="toolbar-actions">
+          <button type="button" id="expand-all">Expand all</button>
+          <button type="button" id="collapse-all">Collapse all</button>
+        </div>
+      </div>
+    </header>
+    <section class="thread" aria-label="Conversation">
+      <article class="message role-author">
+        <div class="bubble">
+          <div class="role-row">
+            <span class="role">Author</span>
+            <span class="index">#1</span>
+          </div>
+          <details class="message-body">
+            <summary>
+              <span class="chevron" aria-hidden="true"></span>
+              <span class="preview">Je veux de construire une apk avec flutter en utilisant localstorage db comme google drive cas il n'y a pas d…</span>
+              <span class="toggle-hint">show</span>
+            </summary>
+            <div class="content"><div class="text">Je  veux de construire une apk avec flutter en utilisant localstorage db comme google drive cas il n'y a pas de connexion il va stocker enlocal quand il y a connexion il peut choisir de faire un backup en google drive , comme un master de cahier de charges  cree un cahier de charge qui peut aide a tracker mon argent je peux, on va voir un carte en hoe avec solde cache par defaut qui contient le nom du personne de ce carte et on peut ajouter une autre carte pour une autre personne ou pour moi meme mais avec objectif different et je peux choisir la couleur du carte et et je peux associer avec le numero dans lequel contient cette argent reel avec nom inscrit sur ce carte pour connaitre si j'ai beaucoup de carte, je peux connaitre l'argent appartient a  quel personne avec quelle numero de telephone ou numero bancaire avec nom appartient a cela,  quand j'ai retire quelque argent sur le carte je peux enregistre ce depende avec description de l'argent que j'ai enlever je peux meme preciser s'il y avait de frais qu'on a lui trancher sur ce depense lors de retrait de l'argent et si oui il faut precise combien pour mettre a jour le solde disponible et avec autre fonctionnalite professionnel qui va distingue mon app avec d'autre qui fonctionne comme celui la, s'il vous plait il faut etre professionnel comme un master de cahier de charges</div></div>
+          </details>
+        </div>
+      </article>
+      <article class="message role-assistant">
+        <div class="bubble">
+          <div class="role-row">
+            <span class="role">Assistant</span>
+            <span class="index">#2</span>
+          </div>
+          <details class="message-body">
+            <summary>
+              <span class="chevron" aria-hidden="true"></span>
+              <span class="preview"># CAHIER DES CHARGES FONCTIONNEL ET TECHNIQUE ## Application mobile de gestion financière personnelle – Offli…</span>
+              <span class="toggle-hint">show</span>
+            </summary>
+            <div class="content"><div class="text"># CAHIER DES CHARGES FONCTIONNEL ET TECHNIQUE
+## Application mobile de gestion financière personnelle – Offline First avec sauvegarde Google Drive
+
+&lt;box gap={2}&gt;
+  &lt;AsyncImage query=&quot;premium personal finance mobile application UI dashboard dark navy bank cards colorful wallet cards balance expense tracking modern fintech app design&quot; aspectRatio=&quot;16:9&quot; width=&quot;100%&quot;/&gt;
+  &lt;row wrap=&quot;wrap&quot; gap={2}&gt;
+    &lt;badge color=&quot;success&quot;&gt;Projet Flutter&lt;/badge&gt;
+    &lt;badge color=&quot;info&quot;&gt;Offline First&lt;/badge&gt;
+    &lt;badge color=&quot;discovery&quot;&gt;Google Drive Backup&lt;/badge&gt;
+    &lt;badge color=&quot;secondary&quot;&gt;Personal Finance&lt;/badge&gt;
+  &lt;/row&gt;
+  | Élément | Description |
+  |---|---|
+  | Type | Application mobile de gestion financière personnelle |
+  | Plateforme initiale | Android (APK) |
+  | Framework | Flutter |
+  | Base de données locale | SQLite |
+  | Architecture | Offline First |
+  | Sauvegarde distante | Google Drive |
+  | Utilisateurs | Gestion personnelle et multi-personnes |
+  | Zone de lancement | Burundi, avec possibilité d'internationalisation |
+  | Devises | BIF et autres devises |
+  | Connexion Internet | Facultative pour les opérations quotidiennes |
+&lt;/box&gt;
+
+Je te propose de concevoir cette application comme un véritable outil de gestion financière personnelle, et non comme une simple application qui affiche un solde et une liste de dépenses.
+
+L'objectif est de permettre à un utilisateur de connaître précisément :
+
+- Combien d'argent il possède réellement.
+- Dans quels comptes ou portefeuilles cet argent est conservé.
+- À quelle personne appartient chaque somme.
+- Quel numéro de téléphone ou compte bancaire est associé à chaque portefeuille.
+- Combien il a dépensé, retiré, reçu ou transféré.
+- Combien les frais de retrait lui ont coûté.
+- Quels sont ses objectifs financiers.
+- Comment son patrimoine évolue au fil du temps.
+
+Je vais structurer le cahier des charges en modules fonctionnels, règles métier, modèle de données, architecture technique, sécurité et plan de développement.
+
+---
+
+# 1. Vision et objectifs du projet
+
+## 1.1. Vision générale
+
+Développer une application mobile permettant de centraliser la gestion de plusieurs portefeuilles financiers, même lorsque l'utilisateur ne dispose pas d'une connexion Internet.
+
+Chaque portefeuille représente une source réelle d'argent :
+
+- Lumicash.
+- EcoCash.
+- Compte bancaire.
+- Argent liquide.
+- Compte mobile money.
+- Compte d'une autre personne.
+- Autre source financière personnalisée.
+
+L'utilisateur doit pouvoir créer, personnaliser et suivre autant de portefeuilles qu'il le souhaite.
+
+**Principe fondamental : toutes les opérations doivent fonctionner sans Internet.**
+
+La connexion Internet sert uniquement aux fonctionnalités qui en ont besoin, notamment la sauvegarde et la restauration Google Drive.
+
+## 1.2. Objectifs spécifiques
+
+1. Centraliser tous les portefeuilles financiers.
+2. Identifier facilement le propriétaire de chaque portefeuille.
+3. Suivre les soldes disponibles en temps réel.
+4. Enregistrer les revenus et les dépenses.
+5. Distinguer les dépenses des frais de transaction.
+6. Suivre les transferts entre portefeuilles.
+7. Définir des objectifs d'épargne.
+8. Produire des statistiques et rapports financiers.
+9. Sauvegarder les données dans Google Drive.
+10. Protéger les informations financières personnelles.
+
+# 2. Module 1 – Tableau de bord (Dashboard)
+
+&lt;AsyncImageGroup query={[&quot;modern fintech personal finance dashboard mobile app dark UI balance cards spending chart&quot;,&quot;personal finance mobile app dashboard multiple colorful wallet cards interface&quot;,&quot;expense tracker app monthly income expenses analytics dashboard mobile UI&quot;]} aspectRatio=&quot;5:4&quot; layout=&quot;bento&quot;/&gt;
+
+Le tableau de bord constitue l'écran principal de l'application.
+
+## 2.1. Carte principale : solde total
+
+L'utilisateur doit voir une grande carte affichant :
+
+- Solde total disponible.
+- Devise principale.
+- Nombre de portefeuilles.
+- Évolution financière.
+- Date de dernière mise à jour.
+
+Exemple :
+
+&lt;box border radius=&quot;2xl&quot; padding={3} gap={3}&gt;
+  &lt;row align=&quot;center&quot; justify=&quot;between&quot;&gt;
+    **Mon patrimoine**
+    &lt;badge color=&quot;success&quot;&gt;À jour&lt;/badge&gt;
+  &lt;/row&gt;
+  &lt;title size=&quot;2xl&quot; color=&quot;success&quot; tabularNums&gt;1 850 000 BIF&lt;/title&gt;
+  &lt;row justify=&quot;between&quot;&gt;
+    &lt;text color=&quot;secondary&quot; size=&quot;xs&quot;&gt;Solde total de mes portefeuilles&lt;/text&gt;
+    &lt;icon name=&quot;wallet&quot; color=&quot;secondary&quot; size=&quot;xl&quot;/&gt;
+  &lt;/row&gt;
+  &lt;divider color=&quot;subtle&quot;/&gt;
+  &lt;grid columns={2}&gt;
+    &lt;grid-item&gt;
+      &lt;text color=&quot;secondary&quot; size=&quot;xs&quot;&gt;Revenus du mois&lt;/text&gt;
+      **+ 450 000 BIF**
+    &lt;/grid-item&gt;
+    &lt;grid-item&gt;
+      &lt;text color=&quot;secondary&quot; size=&quot;xs&quot;&gt;Dépenses du mois&lt;/text&gt;
+      **- 120 000 BIF**
+    &lt;/grid-item&gt;
+  &lt;/grid&gt;
+  &lt;row align=&quot;center&quot; justify=&quot;between&quot;&gt;
+    &lt;text color=&quot;secondary&quot; size=&quot;xs&quot;&gt;Visibilité du solde&lt;/text&gt;
+    &lt;badge color=&quot;success&quot;&gt;Protégé&lt;/badge&gt;
+  &lt;/row&gt;
+&lt;/box&gt;
+
+## 2.2. Masquer et afficher le solde
+
+Par défaut, le solde doit être masqué.
+
+Exemple :
+
+&lt;box border radius=&quot;2xl&quot; padding={3} gap={2}&gt;
+  &lt;row justify=&quot;between&quot; align=&quot;center&quot;&gt;
+    **Solde total**
+    &lt;icon name=&quot;eye-off&quot; color=&quot;secondary&quot; size=&quot;lg&quot;/&gt;
+  &lt;/row&gt;
+  &lt;title size=&quot;2xl&quot; tabularNums&gt;•••••••• BIF&lt;/title&gt;
+  &lt;caption color=&quot;secondary&quot;&gt;Appuyer sur l'icône pour afficher le montant&lt;/caption&gt;
+&lt;/box&gt;
+
+Fonctionnalités :
+
+- Masquage automatique à l'ouverture.
+- Affichage temporaire.
+- Possibilité de protéger l'affichage par PIN ou biométrie.
+- Masquage également disponible sur chaque carte.
+
+## 2.3. Résumé des activités
+
+Le dashboard présente :
+
+- Dernières transactions.
+- Revenus récents.
+- Dépenses récentes.
+- Frais de retrait.
+- Portefeuilles les plus utilisés.
+- Progression des objectifs.
+
+## 2.4. Actions rapides
+
+L'utilisateur doit pouvoir accéder rapidement à :
+
+- Ajouter une dépense.
+- Ajouter un revenu.
+- Effectuer un transfert.
+- Ajouter un portefeuille.
+- Consulter les rapports.
+
+# 3. Module 2 – Gestion des cartes et portefeuilles
+
+&lt;AsyncImageGroup query={[&quot;fintech mobile app colorful virtual wallet cards blue purple green premium UI&quot;,&quot;modern digital banking wallet multiple account cards mobile app design&quot;,&quot;personal finance app wallet cards carousel colorful gradients UI&quot;]} aspectRatio=&quot;5:4&quot;/&gt;
+
+C'est le module central de ton application.
+
+Il faut comprendre que les cartes présentées dans l'application sont des représentations virtuelles des comptes et des endroits où l'argent est conservé. Elles ne sont pas nécessairement des cartes bancaires physiques.
+
+## 3.1. Création d'un portefeuille
+
+L'utilisateur peut ajouter autant de cartes qu'il souhaite.
+
+Chaque carte doit contenir les informations suivantes :
+
+| Champ | Description |
+|---|---|
+| Nom du portefeuille | Exemple : Mon EcoCash |
+| Propriétaire | Personne à qui appartient l'argent |
+| Type | Mobile Money, banque, cash, autre |
+| Solde initial | Montant disponible au moment de la création |
+| Devise | BIF, USD, EUR, etc. |
+| Couleur | Personnalisable |
+| Icône | Personnalisable |
+| Numéro associé | Téléphone ou compte bancaire |
+| Nom du titulaire | Nom inscrit sur le compte |
+| Objectif | Épargne, dépenses, salaire, etc. |
+| Description | Informations complémentaires |
+| Statut | Actif ou archivé |
+
+## 3.2. Gestion des propriétaires
+
+L'utilisateur peut enregistrer plusieurs personnes.
+
+Exemple :
+
+- Moi-même.
+- Mon frère.
+- Ma sœur.
+- Mon père.
+- Ma mère.
+- Autre personne.
+
+Un portefeuille peut être associé à n'importe quelle personne enregistrée.
+
+Important : une personne enregistrée dans l'application ne signifie pas nécessairement qu'elle possède un compte utilisateur dans l'application.
+
+## 3.3. Gestion des numéros associés
+
+Cette fonctionnalité est particulièrement importante.
+
+Lorsqu'un utilisateur possède plusieurs comptes, il doit pouvoir identifier rapidement à qui appartient chaque compte.
+
+Exemple :
+
+&lt;box border radius=&quot;2xl&quot; padding={3} gap={3}&gt;
+  &lt;box background=&quot;#176B87&quot; theme=&quot;dark&quot; radius=&quot;xl&quot; padding={3} gap={2}&gt;
+    &lt;row justify=&quot;between&quot;&gt;
+      &lt;text color=&quot;#FFFFFF&quot; weight=&quot;semibold&quot;&gt;EcoCash Personnel&lt;/text&gt;
+      &lt;icon name=&quot;wallet&quot; color=&quot;#FFFFFF&quot; size=&quot;xl&quot;/&gt;
+    &lt;/row&gt;
+    &lt;title color=&quot;#FFFFFF&quot; size=&quot;2xl&quot; tabularNums&gt;350 000 BIF&lt;/title&gt;
+    &lt;divider color=&quot;#FFFFFF55&quot;/&gt;
+    &lt;text color=&quot;#FFFFFF&quot; size=&quot;xs&quot;&gt;TITULAIRE&lt;/text&gt;
+    **&lt;text color=&quot;#FFFFFF&quot;&gt;Jospin&lt;/text&gt;**
+    &lt;text color=&quot;#FFFFFF&quot; size=&quot;xs&quot;&gt;NUMÉRO DE TÉLÉPHONE&lt;/text&gt;
+    **&lt;text color=&quot;#FFFFFF&quot;&gt;+257 79 XX XX XX&lt;/text&gt;**
+    &lt;text color=&quot;#FFFFFF&quot; size=&quot;xs&quot;&gt;OBJECTIF&lt;/text&gt;
+    **&lt;text color=&quot;#FFFFFF&quot;&gt;Dépenses personnelles&lt;/text&gt;**
+  &lt;/box&gt;
+  &lt;box background=&quot;#6046A8&quot; theme=&quot;dark&quot; radius=&quot;xl&quot; padding={3} gap={2}&gt;
+    &lt;row justify=&quot;between&quot;&gt;
+      &lt;text color=&quot;#FFFFFF&quot; weight=&quot;semibold&quot;&gt;Lumicash – Famille&lt;/text&gt;
+      &lt;icon name=&quot;wallet&quot; color=&quot;#FFFFFF&quot; size=&quot;xl&quot;/&gt;
+    &lt;/row&gt;
+    &lt;title color=&quot;#FFFFFF&quot; size=&quot;2xl&quot; tabularNums&gt;500 000 BIF&lt;/title&gt;
+    &lt;divider color=&quot;#FFFFFF55&quot;/&gt;
+    &lt;text color=&quot;#FFFFFF&quot; size=&quot;xs&quot;&gt;TITULAIRE&lt;/text&gt;
+    **&lt;text color=&quot;#FFFFFF&quot;&gt;Mon frère&lt;/text&gt;**
+    &lt;text color=&quot;#FFFFFF&quot; size=&quot;xs&quot;&gt;NUMÉRO DE TÉLÉPHONE&lt;/text&gt;
+    **&lt;text color=&quot;#FFFFFF&quot;&gt;+257 68 XX XX XX&lt;/text&gt;**
+    &lt;text color=&quot;#FFFFFF&quot; size=&quot;xs&quot;&gt;OBJECTIF&lt;/text&gt;
+    **&lt;text color=&quot;#FFFFFF&quot;&gt;Épargne familiale&lt;/text&gt;**
+  &lt;/box&gt;
+&lt;/box&gt;
+
+L'application doit permettre de retrouver un portefeuille à partir :
+
+- Du nom du propriétaire.
+- Du nom du portefeuille.
+- Du numéro de téléphone.
+- Du numéro bancaire.
+- Du type de compte.
+
+Pour la confidentialité, les numéros doivent être masqués dans les vues générales et affichés intégralement uniquement sur demande.
+
+## 3.4. Personnalisation visuelle
+
+L'utilisateur peut :
+
+- Choisir une couleur.
+- Choisir un dégradé.
+- Choisir une icône.
+- Définir un nom personnalisé.
+- Définir une image facultative.
+- Modifier l'ordre d'affichage des cartes.
+
+## 3.5. Détail d'un portefeuille
+
+Lorsqu'on clique sur une carte, l'application affiche :
+
+1. Solde actuel.
+2. Nom du propriétaire.
+3. Numéro associé.
+4. Type de portefeuille.
+5. Solde initial.
+6. Revenus.
+7. Dépenses.
+8. Frais payés.
+9. Transferts entrants.
+10. Transferts sortants.
+11. Historique complet.
+
+# 4. Module 3 – Gestion des transactions
+
+Ce module constitue le moteur financier de l'application.
+
+Il doit prendre en charge plusieurs types d'opérations.
+
+## 4.1. Enregistrement d'une dépense
+
+L'utilisateur doit pouvoir enregistrer chaque fois qu'il utilise de l'argent provenant d'un portefeuille.
+
+Informations nécessaires :
+
+| Champ | Description |
+|---|---|
+| Portefeuille | Source de l'argent |
+| Montant | Montant utilisé |
+| Catégorie | Nourriture, transport, santé, etc. |
+| Description | Motif de la dépense |
+| Date | Date et heure |
+| Frais | Frais éventuels |
+| Justificatif | Photo ou document facultatif |
+| Notes | Informations complémentaires |
+
+Exemple concret :
+
+Un utilisateur retire 100 000 BIF de son compte EcoCash.
+
+L'opérateur prélève 2 000 BIF de frais.
+
+&lt;box border radius=&quot;xl&quot; padding={3} gap={3}&gt;
+  **Détail du retrait**
+  &lt;row justify=&quot;between&quot;&gt;
+    Montant retiré
+    **100 000 BIF**
+  &lt;/row&gt;
+  &lt;row justify=&quot;between&quot;&gt;
+    Frais de retrait
+    **2 000 BIF**
+  &lt;/row&gt;
+  &lt;divider color=&quot;subtle&quot;/&gt;
+  &lt;row justify=&quot;between&quot;&gt;
+    **Débit total du portefeuille**
+    &lt;title color=&quot;danger&quot; size=&quot;xl&quot; tabularNums&gt;102 000 BIF&lt;/title&gt;
+  &lt;/row&gt;
+  &lt;badge color=&quot;success&quot;&gt;Exemple de calcul&lt;/badge&gt;
+  &lt;text color=&quot;secondary&quot; size=&quot;xs&quot;&gt;Le solde diminue de 102 000 BIF. Les frais sont comptabilisés séparément du montant retiré.&lt;/text&gt;
+&lt;/box&gt;
+
+L'utilisateur peut indiquer :
+
+- Pourquoi il a retiré cet argent.
+- Ce qu'il a fait avec l'argent.
+- Si les frais ont été prélevés.
+- Le montant exact des frais.
+- Le lieu ou l'opérateur, facultativement.
+
+**Règle importante :** les frais doivent être comptabilisés séparément pour permettre de connaître le coût réel des opérations financières.
+
+## 4.2. Dépenses sans frais
+
+Si l'utilisateur dépense 20 000 BIF sans frais :
+
+- Dépense : 20 000 BIF.
+- Frais : 0 BIF.
+- Débit total : 20 000 BIF.
+
+## 4.3. Enregistrement d'un revenu
+
+L'utilisateur peut ajouter de l'argent à un portefeuille.
+
+Exemples :
+
+- Salaire.
+- Vente.
+- Cadeau.
+- Transfert reçu.
+- Activité commerciale.
+- Autre revenu.
+
+Champs :
+
+- Portefeuille bénéficiaire.
+- Montant.
+- Catégorie.
+- Description.
+- Date.
+- Origine de l'argent.
+- Frais éventuels.
+
+## 4.4. Transfert entre portefeuilles
+
+Fonctionnalité indispensable.
+
+Exemple :
+
+Tu transfères 50 000 BIF de ton EcoCash vers ton Lumicash.
+
+L'application doit enregistrer une opération liée composée de :
+
+- Un débit sur EcoCash.
+- Un crédit sur Lumicash.
+- Les frais éventuels du transfert.
+
+Il ne faut jamais considérer un transfert interne comme un revenu ou une dépense globale.
+
+Si le transfert entraîne 1 000 BIF de frais :
+
+| Opération | Montant |
+|---|---:|
+| Débit EcoCash | 51 000 BIF |
+| Crédit Lumicash | 50 000 BIF |
+| Frais | 1 000 BIF |
+
+Les deux mouvements doivent être enregistrés dans une seule transaction logique et validés ensemble.
+
+## 4.5. Autres opérations
+
+Prévoir également :
+
+- Dépôt d'argent.
+- Retrait d'argent.
+- Correction de solde.
+- Remboursement.
+- Annulation d'une transaction.
+- Réception d'argent d'une autre personne.
+- Transfert externe.
+
+# 5. Module 4 – Gestion des personnes
+
+Ce module permet d'organiser les portefeuilles selon les personnes auxquelles appartient l'argent.
+
+Chaque personne possède une fiche.
+
+### Informations d'une personne
+
+- Nom complet.
+- Téléphone facultatif.
+- Photo facultative.
+- Relation avec l'utilisateur.
+- Description.
+- Liste des portefeuilles associés.
+
+### Fonctionnalités
+
+- Ajouter une personne.
+- Modifier ses informations.
+- Consulter tous ses portefeuilles.
+- Voir son argent réparti sur les différents comptes.
+- Consulter ses transactions.
+- Archiver une personne.
+
+### Exemple
+
+Si une personne possède trois portefeuilles :
+
+| Portefeuille | Solde |
+|---|---:|
+| EcoCash | 100 000 BIF |
+| Lumicash | 200 000 BIF |
+| Banque | 500 000 BIF |
+| **Total** | **800 000 BIF** |
+
+L'application doit afficher le total par propriétaire.
+
+Attention : les sommes appartenant à différentes personnes doivent rester identifiables. Le patrimoine personnel de l'utilisateur ne doit pas être confondu avec les fonds des autres personnes.
+
+# 6. Module 5 – Objectifs financiers et épargne
+
+&lt;AsyncImage query=&quot;modern savings goals personal finance mobile app interface progress circles savings target colorful design&quot; aspectRatio=&quot;16:9&quot; width=&quot;100%&quot;/&gt;
+
+Cette fonctionnalité permettra à l'application de dépasser les simples applications de suivi des dépenses.
+
+L'utilisateur pourra créer plusieurs objectifs.
+
+Exemples :
+
+- Acheter un ordinateur.
+- Acheter une moto.
+- Construire une maison.
+- Financer un voyage.
+- Constituer une épargne.
+- Préparer un événement.
+- Financer un projet personnel.
+
+### Informations d'un objectif
+
+| Champ | Description |
+|---|---|
+| Nom | Nom de l'objectif |
+| Montant cible | Somme à atteindre |
+| Montant actuel | Progression |
+| Date limite | Facultative |
+| Portefeuille associé | Facultatif |
+| Couleur | Personnalisable |
+| Priorité | Faible, moyenne, élevée |
+| Statut | En cours, atteint, suspendu |
+
+### Exemple d'affichage
+
+&lt;box border radius=&quot;2xl&quot; padding={3} gap={3}&gt;
+  &lt;row justify=&quot;between&quot; align=&quot;center&quot;&gt;
+    **Acheter un ordinateur**
+    &lt;badge color=&quot;success&quot;&gt;En cours&lt;/badge&gt;
+  &lt;/row&gt;
+  &lt;title size=&quot;2xl&quot; tabularNums&gt;600 000 BIF&lt;/title&gt;
+  &lt;text color=&quot;secondary&quot; size=&quot;xs&quot;&gt;Objectif : 1 500 000 BIF&lt;/text&gt;
+  &lt;box background=&quot;surface-tertiary&quot; radius=&quot;full&quot; height=&quot;10px&quot; clip&gt;
+    &lt;box background=&quot;#16A34A&quot; height=&quot;10px&quot; width=&quot;40%&quot; radius=&quot;full&quot;/&gt;
+  &lt;/box&gt;
+  &lt;row justify=&quot;between&quot;&gt;
+    &lt;text color=&quot;success&quot; weight=&quot;semibold&quot;&gt;40 % atteint&lt;/text&gt;
+    &lt;text color=&quot;secondary&quot; size=&quot;xs&quot;&gt;900 000 BIF restants&lt;/text&gt;
+  &lt;/row&gt;
+&lt;/box&gt;
+
+L'application peut également proposer un calculateur :
+
+« Pour atteindre mon objectif de 1 500 000 BIF dans six mois, combien dois-je épargner chaque mois ? »
+
+# 7. Module 6 – Catégories financières
+
+Les dépenses et revenus doivent être classés automatiquement ou manuellement.
+
+## Catégories de dépenses
+
+- Alimentation.
+- Transport.
+- Santé.
+- Éducation.
+- Logement.
+- Communication.
+- Famille.
+- Loisirs.
+- Vêtements.
+- Factures.
+- Investissement.
+- Frais bancaires.
+- Autres.
+
+## Catégories de revenus
+
+- Salaire.
+- Commerce.
+- Freelance.
+- Cadeau.
+- Investissement.
+- Remboursement.
+- Autres.
+
+L'utilisateur peut créer ses propres catégories avec une couleur et une icône.
+
+# 8. Module 7 – Statistiques et rapports financiers
+
+&lt;AsyncImageGroup query={[&quot;personal finance expense analytics mobile app donut chart dashboard dark theme&quot;,&quot;monthly income expenses bar chart finance app mobile UI&quot;,&quot;financial spending categories reports mobile app premium design&quot;]} aspectRatio=&quot;5:4&quot;/&gt;
+
+Ce module doit aider l'utilisateur à comprendre son comportement financier.
+
+### 8.1. Rapports disponibles
+
+- Dépenses quotidiennes.
+- Dépenses hebdomadaires.
+- Dépenses mensuelles.
+- Dépenses annuelles.
+- Revenus par période.
+- Frais payés par période.
+- Soldes par portefeuille.
+- Répartition de l'argent par personne.
+- Répartition par catégorie.
+- Évolution du patrimoine.
+
+### 8.2. Comparaison mensuelle
+
+Exemple :
+
+| Indicateur | Octobre | Novembre |
+|---|---:|---:|
+| Revenus | 500 000 | 600 000 |
+| Dépenses | 200 000 | 250 000 |
+| Frais | 5 000 | 8 000 |
+
+L'application peut calculer automatiquement :
+
+- Le montant économisé.
+- Le pourcentage des revenus dépensés.
+- L'évolution des dépenses.
+- Les catégories les plus coûteuses.
+- Les frais cumulés.
+
+### 8.3. Exportation
+
+Possibilité d'exporter les rapports en :
+
+- PDF.
+- Excel.
+- CSV.
+
+# 9. Module 8 – Fonctionnement hors ligne (Offline First)
+
+&lt;badge color=&quot;success&quot;&gt;Fonctionnalité fondamentale&lt;/badge&gt;
+
+C'est une décision architecturale essentielle.
+
+Il ne faut pas construire une application qui dépend d'un serveur distant pour fonctionner.
+
+Je recommande une architecture entièrement locale avec synchronisation ou sauvegarde facultative.
+
+## 9.1. Principe de fonctionnement
+
+&lt;box border radius=&quot;xl&quot; padding={3} gap={3}&gt;
+  &lt;box align=&quot;center&quot; gap={1}&gt;
+    &lt;icon name=&quot;smartphone&quot; size=&quot;3xl&quot; color=&quot;success&quot;/&gt;
+    **Application Flutter**
+    &lt;caption&gt;Interface utilisateur&lt;/caption&gt;
+  &lt;/box&gt;
+  &lt;box align=&quot;center&quot;&gt;
+    &lt;icon name=&quot;arrow-down-up&quot; color=&quot;secondary&quot; size=&quot;xl&quot;/&gt;
+  &lt;/box&gt;
+  &lt;box background=&quot;rgba(22,163,74,0.08)&quot; radius=&quot;lg&quot; padding={3} gap={1} align=&quot;center&quot;&gt;
+    &lt;icon name=&quot;database&quot; color=&quot;success&quot; size=&quot;2xl&quot;/&gt;
+    **SQLite local**
+    &lt;text size=&quot;xs&quot; color=&quot;secondary&quot;&gt;Stockage permanent des données&lt;/text&gt;
+    &lt;badge color=&quot;success&quot;&gt;Fonctionne sans Internet&lt;/badge&gt;
+  &lt;/box&gt;
+  &lt;box align=&quot;center&quot;&gt;
+    &lt;icon name=&quot;arrow-down-up&quot; color=&quot;secondary&quot; size=&quot;xl&quot;/&gt;
+  &lt;/box&gt;
+  &lt;box border radius=&quot;lg&quot; padding={3} gap={2} align=&quot;center&quot;&gt;
+    &lt;icon name=&quot;cloud&quot; color=&quot;info&quot; size=&quot;2xl&quot;/&gt;
+    **Google Drive**
+    &lt;text size=&quot;xs&quot; color=&quot;secondary&quot;&gt;Sauvegarde et restauration facultatives&lt;/text&gt;
+    &lt;badge color=&quot;info&quot;&gt;Connexion Internet nécessaire&lt;/badge&gt;
+  &lt;/box&gt;
+&lt;/box&gt;
+
+## 9.2. Fonctionnement sans connexion
+
+Lorsque l'utilisateur n'a pas Internet, il peut :
+
+- Ajouter un portefeuille.
+- Modifier un portefeuille.
+- Enregistrer une dépense.
+- Ajouter un revenu.
+- Effectuer un transfert.
+- Consulter ses rapports.
+- Créer des objectifs.
+- Consulter tout son historique.
+
+Toutes les données sont enregistrées directement dans SQLite.
+
+Aucune connexion Internet ne doit être nécessaire pour ces opérations.
+
+## 9.3. Sauvegarde Google Drive
+
+&lt;AsyncImage query=&quot;Google Drive backup mobile app cloud backup restore settings modern interface smartphone&quot; aspectRatio=&quot;16:9&quot; width=&quot;100%&quot;/&gt;
+
+L'utilisateur pourra connecter son compte Google et choisir :
+
+- Sauvegarder maintenant.
+- Sauvegarde automatique.
+- Restaurer une sauvegarde.
+- Consulter la date de la dernière sauvegarde.
+- Télécharger une sauvegarde.
+- Supprimer une ancienne sauvegarde.
+
+### Fonctionnement recommandé
+
+1. L'utilisateur crée ses données hors ligne.
+2. Les données sont enregistrées dans SQLite.
+3. Lorsqu'il retrouve Internet, il ouvre le module Sauvegarde.
+4. Il clique sur « Sauvegarder maintenant ».
+5. L'application prépare une copie cohérente de la base de données.
+6. Elle chiffre les données.
+7. Elle envoie le fichier sur Google Drive.
+8. Elle affiche la confirmation de sauvegarde.
+
+**Important : sauvegarde et synchronisation ne sont pas la même chose.**
+
+Pour la première version, je recommande une sauvegarde/restauration complète, plutôt qu'une synchronisation bidirectionnelle complexe.
+
+Le stockage peut utiliser le dossier privé `appDataFolder` de Google Drive. Cela évite de mélanger les sauvegardes financières avec les documents personnels de l'utilisateur.
+
+Il faudra prévoir une gestion des versions, une vérification d'intégrité et une confirmation avant toute restauration qui remplace des données locales.
+
+# 10. Module 9 – Sécurité et confidentialité
+
+Une application qui contient les informations financières de plusieurs personnes doit avoir un niveau de sécurité élevé.
+
+### 10.1. Authentification locale
+
+L'utilisateur peut choisir :
+
+- Code PIN.
+- Mot de passe local.
+- Empreinte digitale.
+- Reconnaissance faciale si le téléphone la prend en charge.
+
+### 10.2. Protection des données
+
+Recommandations :
+
+- Chiffrement de la base de données locale.
+- Clés de chiffrement conservées dans Android Keystore via un mécanisme sécurisé.
+- Chiffrement des sauvegardes avant leur envoi sur Google Drive.
+- Protection des informations sensibles.
+- Masquage des soldes.
+- Déconnexion du compte Google.
+- Verrouillage automatique après une période d'inactivité.
+
+### 10.3. Historique des modifications
+
+Une opération financière ne doit pas disparaître silencieusement.
+
+Prévoir :
+
+- Date de création.
+- Date de modification.
+- Ancienne valeur.
+- Nouvelle valeur.
+- Motif de modification.
+- Historique des annulations.
+
+Pour les opérations déjà validées, privilégier les écritures correctives ou les contre-passations plutôt que la suppression directe.
+
+---
+
+# 11. Fonctionnalités professionnelles qui différencieront l'application
+
+Je recommande d'intégrer les fonctionnalités suivantes pour obtenir un produit plus avancé que les gestionnaires de dépenses classiques.
+
+&lt;box gap={3}&gt;
+  &lt;row align=start gap={3}&gt;
+    &lt;AsyncImage query=&quot;personal finance mobile app transaction receipt photo scanning interface&quot; aspectRatio=&quot;1:1&quot; maxWidth=&quot;104px&quot;/&gt;
+    &lt;box flex=&quot;1&quot; gap={1}&gt;
+      **1. Coffre-fort de justificatifs**
+
+      Photographier les reçus, factures ou preuves de transaction et les associer à une dépense.
+    &lt;/box&gt;
+  &lt;/row&gt;
+  &lt;divider color=&quot;subtle&quot;/&gt;
+  &lt;row align=start gap={3}&gt;
+    &lt;AsyncImage query=&quot;finance mobile app spending budget limit notification interface&quot; aspectRatio=&quot;1:1&quot; maxWidth=&quot;104px&quot;/&gt;
+    &lt;box flex=&quot;1&quot; gap={1}&gt;
+      **2. Alertes de budget**
+
+      Recevoir une alerte lorsque les dépenses dépassent 70 %, 90 % ou 100 % du budget.
+    &lt;/box&gt;
+  &lt;/row&gt;
+  &lt;divider color=&quot;subtle&quot;/&gt;
+  &lt;row align=start gap={3}&gt;
+    &lt;AsyncImage query=&quot;personal finance mobile app recurring payments calendar interface&quot; aspectRatio=&quot;1:1&quot; maxWidth=&quot;104px&quot;/&gt;
+    &lt;box flex=&quot;1&quot; gap={1}&gt;
+      **3. Dépenses récurrentes**
+
+      Enregistrer les loyers, abonnements, factures et autres dépenses régulières.
+    &lt;/box&gt;
+  &lt;/row&gt;
+  &lt;divider color=&quot;subtle&quot;/&gt;
+  &lt;row align=start gap={3}&gt;
+    &lt;AsyncImage query=&quot;personal finance app multiple currency conversion interface&quot; aspectRatio=&quot;1:1&quot; maxWidth=&quot;104px&quot;/&gt;
+    &lt;box flex=&quot;1&quot; gap={1}&gt;
+      **4. Gestion multi-devises**
+
+      Gérer BIF, USD, EUR et autres devises, avec des taux de conversion datés et configurables.
+    &lt;/box&gt;
+  &lt;/row&gt;
+  &lt;divider color=&quot;subtle&quot;/&gt;
+  &lt;row align=start gap={3}&gt;
+    &lt;AsyncImage query=&quot;financial app money lending debt tracking interface mobile&quot; aspectRatio=&quot;1:1&quot; maxWidth=&quot;104px&quot;/&gt;
+    &lt;box flex=&quot;1&quot; gap={1}&gt;
+      **5. Gestion des dettes et créances**
+
+      Suivre l'argent prêté, l'argent emprunté, les remboursements et les échéances.
+    &lt;/box&gt;
+  &lt;/row&gt;
+  &lt;divider color=&quot;subtle&quot;/&gt;
+  &lt;row align=start gap={3}&gt;
+    &lt;AsyncImage query=&quot;financial app bank account balance reconciliation interface&quot; aspectRatio=&quot;1:1&quot; maxWidth=&quot;104px&quot;/&gt;
+    &lt;box flex=&quot;1&quot; gap={1}&gt;
+      **6. Rapprochement des soldes**
+
+      Comparer le solde calculé par l'application avec le solde réellement affiché sur EcoCash, Lumicash ou la banque.
+    &lt;/box&gt;
+  &lt;/row&gt;
+  &lt;divider color=&quot;subtle&quot;/&gt;
+  &lt;row align=start gap={3}&gt;
+    &lt;AsyncImage query=&quot;personal finance app financial insights monthly spending analysis interface&quot; aspectRatio=&quot;1:1&quot; maxWidth=&quot;104px&quot;/&gt;
+    &lt;box flex=&quot;1&quot; gap={1}&gt;
+      **7. Assistant financier intelligent**
+
+      Identifier les habitudes de dépenses, les frais excessifs et les possibilités d'épargne à partir des données locales.
+    &lt;/box&gt;
+  &lt;/row&gt;
+  &lt;divider color=&quot;subtle&quot;/&gt;
+  &lt;row align=start gap={3}&gt;
+    &lt;AsyncImage query=&quot;personal finance app data export encrypted backup version history interface&quot; aspectRatio=&quot;1:1&quot; maxWidth=&quot;104px&quot;/&gt;
+    &lt;box flex=&quot;1&quot; gap={1}&gt;
+      **8. Historique des sauvegardes**
+
+      Consulter les différentes versions des sauvegardes et restaurer une version précise après confirmation.
+    &lt;/box&gt;
+  &lt;/row&gt;
+&lt;/box&gt;
+
+# 12. Architecture technique recommandée
+
+Pour ce projet, je recommande Flutter avec une architecture modulaire et une base de données locale.
+
+## 12.1. Stack technologique
+
+| Composant | Technologie recommandée |
+|---|---|
+| Mobile | Flutter / Dart |
+| Architecture | Clean Architecture + Feature Modules |
+| Gestion d'état | Riverpod |
+| Base de données | SQLite avec Drift |
+| Chiffrement DB | SQLCipher |
+| Gestion des secrets | Flutter Secure Storage + Android Keystore |
+| Google Auth | Google Sign-In |
+| Google Drive | Google Drive API |
+| Graphiques | fl_chart |
+| Export PDF | pdf + printing |
+| Export Excel | excel |
+| Images | image_picker |
+| Notifications | flutter_local_notifications |
+| Biométrie | local_auth |
+| Traductions | Flutter l10n / ARB |
+| Tests | flutter_test + integration_test |
+
+Pourquoi Drift ?
+
+Parce qu'il fournit :
+
+- Une gestion structurée de SQLite.
+- Des requêtes typées.
+- Des migrations de base de données.
+- Des transactions SQL.
+- Des flux réactifs.
+- Une bonne intégration avec une architecture propre.
+
+## 12.2. Organisation des modules Flutter
+
+Je recommande cette organisation :
+
+```text
+lib/
+│
+├── core/
+│   ├── database/
+│   ├── security/
+│   ├── encryption/
+│   ├── backup/
+│   ├── currency/
+│   ├── errors/
+│   ├── utils/
+│   └── theme/
+│
+├── features/
+│   ├── onboarding/
+│   ├── authentication/
+│   ├── dashboard/
+│   ├── wallets/
+│   ├── persons/
+│   ├── transactions/
+│   ├── categories/
+│   ├── budgets/
+│   ├── savings_goals/
+│   ├── debts/
+│   ├── reports/
+│   ├── reconciliation/
+│   ├── backup_restore/
+│   └── settings/
+│
+├── shared/
+│   ├── widgets/
+│   ├── components/
+│   └── extensions/
+│
+└── main.dart
+```
+
+Chaque module devra avoir ses propres couches :
+
+```text
+wallets/
+├── data/
+│   ├── datasources/
+│   ├── models/
+│   └── repositories/
+│
+├── domain/
+│   ├── entities/
+│   ├── repositories/
+│   └── usecases/
+│
+└── presentation/
+    ├── pages/
+    ├── widgets/
+    └── providers/
+```
+
+Cette organisation permettra de faire évoluer l'application sans transformer le code en un seul bloc difficile à maintenir.
+
+# 13. Modèle de données complet
+
+Je recommande un modèle relationnel avec les principales entités suivantes.
+
+| Entité | Rôle |
+|---|---|
+| Person | Informations des propriétaires |
+| Wallet | Portefeuilles financiers |
+| WalletProvider | Types de fournisseurs financiers |
+| WalletIdentifier | Numéros de téléphone et comptes |
+| Currency | Devises |
+| Transaction | Opérations financières |
+| TransactionEntry | Mouvements débit/crédit |
+| TransactionFee | Frais associés |
+| Category | Catégories |
+| SavingsGoal | Objectifs d'épargne |
+| Budget | Budgets |
+| BudgetCategory | Catégories incluses dans un budget |
+| Debt | Dettes et créances |
+| DebtPayment | Remboursements |
+| Attachment | Justificatifs |
+| RecurringTransaction | Opérations récurrentes |
+| ExchangeRate | Taux de change |
+| BalanceSnapshot | Historique des soldes |
+| AuditLog | Historique des modifications |
+| BackupHistory | Historique des sauvegardes |
+| AppSettings | Paramètres locaux |
+
+## 13.1. Relations principales
+
+&lt;CodeBlock language=&quot;mermaid&quot; editable&gt;
+erDiagram
+    PERSON ||--o{ WALLET : owns
+    WALLET ||--o{ WALLET_IDENTIFIER : identifies
+    CURRENCY ||--o{ WALLET : denominates
+    WALLET ||--o{ TRANSACTION_ENTRY : participates
+    TRANSACTION ||--|{ TRANSACTION_ENTRY : contains
+    TRANSACTION ||--o{ TRANSACTION_FEE : includes
+    CATEGORY ||--o{ TRANSACTION : classifies
+    PERSON ||--o{ SAVINGS_GOAL : owns
+    WALLET ||--o{ SAVINGS_GOAL : funds
+    PERSON ||--o{ DEBT : participates
+    DEBT ||--o{ DEBT_PAYMENT : has
+    TRANSACTION ||--o{ ATTACHMENT : documents
+    BUDGET ||--o{ BUDGET_CATEGORY : includes
+    CATEGORY ||--o{ BUDGET_CATEGORY : assigned
+    WALLET ||--o{ BALANCE_SNAPSHOT : records
+&lt;/CodeBlock&gt;
+
+## 13.2. Structure de la table Wallet
+
+```sql
+CREATE TABLE wallets (
+    id TEXT PRIMARY KEY,
+    person_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    wallet_type TEXT NOT NULL,
+    currency_code TEXT NOT NULL,
+    initial_balance_minor INTEGER NOT NULL,
+    color TEXT,
+    icon TEXT,
+    purpose TEXT,
+    description TEXT,
+    is_active INTEGER DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+
+    FOREIGN KEY (person_id)
+        REFERENCES persons(id)
+);
+```
+
+Les montants doivent être stockés en unités monétaires minimales entières, et non en nombres flottants. La précision doit être adaptée à chaque devise.
+
+## 13.3. Structure de la table Transaction
+
+```sql
+CREATE TABLE transactions (
+    id TEXT PRIMARY KEY,
+    reference TEXT UNIQUE NOT NULL,
+    transaction_type TEXT NOT NULL,
+    category_id TEXT,
+    description TEXT,
+    transaction_date TEXT NOT NULL,
+    status TEXT NOT NULL,
+    notes TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+```
+
+## 13.4. Structure TransactionEntry
+
+Cette table est essentielle pour garantir la cohérence des soldes.
+
+```sql
+CREATE TABLE transaction_entries (
+    id TEXT PRIMARY KEY,
+    transaction_id TEXT NOT NULL,
+    wallet_id TEXT NOT NULL,
+    entry_type TEXT NOT NULL,
+    amount_minor INTEGER NOT NULL,
+    currency_code TEXT NOT NULL,
+
+    FOREIGN KEY (transaction_id)
+        REFERENCES transactions(id),
+
+    FOREIGN KEY (wallet_id)
+        REFERENCES wallets(id)
+);
+```
+
+Une transaction peut avoir plusieurs mouvements.
+
+Par exemple, un transfert interne produit au minimum deux écritures : une sortie et une entrée.
+
+Les frais peuvent être représentés par des mouvements distincts associés à la transaction.
+
+## 13.5. Structure WalletIdentifier
+
+```sql
+CREATE TABLE wallet_identifiers (
+    id TEXT PRIMARY KEY,
+    wallet_id TEXT NOT NULL,
+    identifier_type TEXT NOT NULL,
+    identifier_value TEXT NOT NULL,
+    account_holder_name TEXT,
+    is_primary INTEGER DEFAULT 0,
+
+    FOREIGN KEY (wallet_id)
+        REFERENCES wallets(id)
+);
+```
+
+Cette table permettra de stocker plusieurs identifiants pour un même portefeuille si nécessaire.
+
+**Recommandation importante :** le solde actuel ne doit pas être une valeur indépendante modifiable sans contrôle. Il doit être calculé à partir du solde initial et des écritures financières validées. Un cache du solde peut être utilisé pour améliorer les performances, mais il doit pouvoir être recalculé.
+
+---
+
+# 14. Règles métier essentielles
+
+Voici les règles que le développeur devra respecter impérativement.
+
+| ID | Règle |
+|---|---|
+| BR-001 | Chaque portefeuille appartient à une personne enregistrée. |
+| BR-002 | Un utilisateur peut créer plusieurs portefeuilles. |
+| BR-003 | Chaque portefeuille possède une seule devise de référence. |
+| BR-004 | Chaque portefeuille possède un solde initial. |
+| BR-005 | Une dépense diminue le solde du portefeuille. |
+| BR-006 | Un revenu augmente le solde du portefeuille. |
+| BR-007 | Les frais sont enregistrés séparément du montant principal. |
+| BR-008 | Un transfert interne ne constitue ni un revenu ni une dépense globale. |
+| BR-009 | Un transfert entre devises doit utiliser un taux de conversion enregistré. |
+| BR-010 | Une opération validée ne doit pas être supprimée silencieusement. |
+| BR-011 | Toute opération financière doit être atomique. |
+| BR-012 | Le solde ne doit jamais être calculé à partir d'opérations annulées. |
+| BR-013 | Toutes les opérations doivent fonctionner hors ligne. |
+| BR-014 | Une restauration doit être précédée d'une confirmation. |
+| BR-015 | Les sauvegardes doivent être chiffrées. |
+| BR-016 | Le solde global doit pouvoir être calculé par devise et par propriétaire. |
+| BR-017 | Les portefeuilles archivés conservent leur historique. |
+| BR-018 | Les modifications de soldes doivent être traçables. |
+
+### Formule fondamentale de calcul du solde
+
+\[
+\text{Solde actuel} =
+\text{Solde initial}
++ \text{Crédits}
+- \text{Débits}
+\]
+
+Pour une dépense avec frais :
+
+\[
+\text{Débit total} =
+\text{Montant dépensé}
++ \text{Frais}
+\]
+
+Pour un transfert :
+
+\[
+\text{Solde source diminué}
+=
+\text{Montant transféré}
++ \text{Frais}
+\]
+
+\[
+\text{Solde destination augmenté}
+=
+\text{Montant reçu}
+\]
+
+Le montant envoyé, le montant reçu et les frais doivent être clairement distingués.
+
+---
+
+# 15. Navigation et écrans de l'application
+
+Je recommande une navigation inférieure avec cinq sections.
+
+&lt;box border radius=&quot;2xl&quot; padding={3} gap={3}&gt;
+  &lt;row align=&quot;center&quot; justify=&quot;between&quot;&gt;
+    **FINTRACK**
+    &lt;icon name=&quot;settings&quot; color=&quot;secondary&quot;/&gt;
+  &lt;/row&gt;
+  &lt;box background=&quot;surface-secondary&quot; radius=&quot;xl&quot; padding={3} gap={1}&gt;
+    &lt;text color=&quot;secondary&quot; size=&quot;xs&quot;&gt;SOLDE TOTAL&lt;/text&gt;
+    &lt;title size=&quot;2xl&quot; tabularNums&gt;••••••••&lt;/title&gt;
+    &lt;text color=&quot;secondary&quot; size=&quot;xs&quot;&gt;4 portefeuilles&lt;/text&gt;
+  &lt;/box&gt;
+  &lt;grid columns={2} gap={2}&gt;
+    &lt;grid-item&gt;
+      &lt;box background=&quot;surface-secondary&quot; radius=&quot;lg&quot; padding={2}&gt;
+        &lt;icon name=&quot;arrow-down-left&quot; color=&quot;success&quot;/&gt;
+        **Revenus**
+        &lt;text color=&quot;secondary&quot; size=&quot;xs&quot;&gt;Ce mois&lt;/text&gt;
+      &lt;/box&gt;
+    &lt;/grid-item&gt;
+    &lt;grid-item&gt;
+      &lt;box background=&quot;surface-secondary&quot; radius=&quot;lg&quot; padding={2}&gt;
+        &lt;icon name=&quot;arrow-up-right&quot; color=&quot;danger&quot;/&gt;
+        **Dépenses**
+        &lt;text color=&quot;secondary&quot; size=&quot;xs&quot;&gt;Ce mois&lt;/text&gt;
+      &lt;/box&gt;
+    &lt;/grid-item&gt;
+  &lt;/grid&gt;
+  **Mes portefeuilles**
+  &lt;row gap={2}&gt;
+    &lt;box flex=&quot;1&quot; background=&quot;#176B87&quot; theme=&quot;dark&quot; padding={2} radius=&quot;lg&quot;&gt;
+      &lt;text color=&quot;#FFFFFF&quot; size=&quot;xs&quot;&gt;EcoCash&lt;/text&gt;
+      **&lt;text color=&quot;#FFFFFF&quot;&gt;••••••&lt;/text&gt;**
+    &lt;/box&gt;
+    &lt;box flex=&quot;1&quot; background=&quot;#6046A8&quot; theme=&quot;dark&quot; padding={2} radius=&quot;lg&quot;&gt;
+      &lt;text color=&quot;#FFFFFF&quot; size=&quot;xs&quot;&gt;Lumicash&lt;/text&gt;
+      **&lt;text color=&quot;#FFFFFF&quot;&gt;••••••&lt;/text&gt;**
+    &lt;/box&gt;
+  &lt;/row&gt;
+  &lt;divider color=&quot;subtle&quot;/&gt;
+  &lt;grid columns={5} gap={1}&gt;
+    &lt;grid-item&gt;
+      &lt;box align=&quot;center&quot; gap={1}&gt;
+        &lt;icon name=&quot;house&quot;/&gt;
+        &lt;text size=&quot;2xs&quot; color=&quot;secondary&quot;&gt;Accueil&lt;/text&gt;
+      &lt;/box&gt;
+    &lt;/grid-item&gt;
+    &lt;grid-item&gt;
+      &lt;box align=&quot;center&quot; gap={1}&gt;
+        &lt;icon name=&quot;wallet&quot;/&gt;
+        &lt;text size=&quot;2xs&quot; color=&quot;secondary&quot;&gt;Cartes&lt;/text&gt;
+      &lt;/box&gt;
+    &lt;/grid-item&gt;
+    &lt;grid-item&gt;
+      &lt;box align=&quot;center&quot; gap={1}&gt;
+        &lt;icon name=&quot;plus-circle&quot; color=&quot;success&quot;/&gt;
+        &lt;text size=&quot;2xs&quot; color=&quot;secondary&quot;&gt;Ajouter&lt;/text&gt;
+      &lt;/box&gt;
+    &lt;/grid-item&gt;
+    &lt;grid-item&gt;
+      &lt;box align=&quot;center&quot; gap={1}&gt;
+        &lt;icon name=&quot;chart-no-axes-combined&quot;/&gt;
+        &lt;text size=&quot;2xs&quot; color=&quot;secondary&quot;&gt;Rapports&lt;/text&gt;
+      &lt;/box&gt;
+    &lt;/grid-item&gt;
+    &lt;grid-item&gt;
+      &lt;box align=&quot;center&quot; gap={1}&gt;
+        &lt;icon name=&quot;user&quot;/&gt;
+        &lt;text size=&quot;2xs&quot; color=&quot;secondary&quot;&gt;Profil&lt;/text&gt;
+      &lt;/box&gt;
+    &lt;/grid-item&gt;
+  &lt;/grid&gt;
+  &lt;caption color=&quot;secondary&quot;&gt;Maquette conceptuelle de la navigation, pas une interface fonctionnelle.&lt;/caption&gt;
+&lt;/box&gt;
+
+### Liste des écrans à développer
+
+| Écran | Fonction |
+|---|---|
+| Splash Screen | Logo et lancement |
+| Onboarding | Présentation des fonctionnalités |
+| Setup PIN | Protection locale |
+| Dashboard | Résumé financier |
+| Wallet List | Liste des portefeuilles |
+| Add Wallet | Création d'un portefeuille |
+| Wallet Details | Détails d'un portefeuille |
+| Person List | Gestion des propriétaires |
+| Person Details | Situation financière par personne |
+| Add Expense | Ajouter une dépense |
+| Add Income | Ajouter un revenu |
+| Transfer | Transférer de l'argent |
+| Transaction History | Historique |
+| Transaction Details | Détails d'une opération |
+| Savings Goals | Objectifs d'épargne |
+| Budget Management | Gestion des budgets |
+| Reports | Statistiques |
+| Debts | Dettes et créances |
+| Backup &amp; Restore | Google Drive |
+| Security Settings | Protection des données |
+| App Settings | Paramètres généraux |
+
+---
+
+# 16. Gestion des langues et devises
+
+Pour un lancement au Burundi, je recommande de prévoir les langues suivantes :
+
+- Français.
+- Kirundi.
+- English.
+- Kiswahili.
+
+Les traductions doivent être indépendantes du code métier grâce aux fichiers ARB de Flutter.
+
+### Devises
+
+Le système doit supporter :
+
+- BIF.
+- USD.
+- EUR.
+- CDF.
+- Autres devises configurables.
+
+Attention : les sommes de devises différentes ne doivent jamais être additionnées directement.
+
+Exemple :
+
+| Portefeuille | Devise | Solde |
+|---|---|---:|
+| EcoCash | BIF | 500 000 |
+| Banque | USD | 200 |
+| Cash | EUR | 100 |
+
+Le tableau de bord devra afficher les soldes séparément ou proposer une conversion dans une devise de référence, en indiquant le taux et la date utilisés.
+
+---
+
+# 17. Tests et critères de validation
+
+Avant la publication de l'APK, les tests suivants sont obligatoires.
+
+| Test | Résultat attendu |
+|---|---|
+| Créer un portefeuille hors ligne | Succès |
+| Ajouter une dépense hors ligne | Succès |
+| Ajouter un revenu hors ligne | Succès |
+| Ajouter une deuxième personne | Succès |
+| Créer plusieurs portefeuilles | Succès |
+| Retirer 100 000 avec 2 000 de frais | Débit de 102 000 |
+| Effectuer un transfert interne | Débit et crédit cohérents |
+| Fermer puis relancer l'application | Données conservées |
+| Désactiver Internet | Application toujours fonctionnelle |
+| Sauvegarder sur Google Drive | Sauvegarde vérifiée |
+| Restaurer une sauvegarde | Données récupérées |
+| Restaurer une sauvegarde corrompue | Refus de restauration |
+| Verrouiller l'application | Données protégées |
+| Exporter un rapport PDF | Document généré |
+
+### Critères de qualité
+
+- Aucune perte de données après fermeture de l'application.
+- Aucune double comptabilisation lors d'un transfert.
+- Aucune opération financière partiellement enregistrée.
+- Calcul des soldes exact.
+- Sauvegarde vérifiable.
+- Restauration fiable.
+- Temps de réponse satisfaisant sur un téléphone Android d'entrée de gamme.
+
+---
+
+# 18. Plan de développement détaillé
+
+Je recommande un développement progressif en huit phases.
+
+&lt;box border radius=&quot;lg&quot; padding={3} gap={3}&gt;
+  &lt;list connector=&quot;solid&quot; marker=&quot;number&quot; gap={3}&gt;
+    &lt;list-item&gt;
+      **Phase 1 – Initialisation du projet**
+
+      &lt;badge color=&quot;success&quot;&gt;Fondation&lt;/badge&gt;
+
+      - Configuration Flutter.
+      - Architecture Clean Architecture.
+      - Riverpod.
+      - Thème clair et sombre.
+      - Navigation.
+      - Gestion des langues.
+    &lt;/list-item&gt;
+    &lt;list-item&gt;
+      **Phase 2 – Base de données locale**
+
+      - Configuration Drift et SQLite.
+      - Modèles et relations.
+      - Migrations.
+      - Chiffrement.
+      - Repositories.
+    &lt;/list-item&gt;
+    &lt;list-item&gt;
+      **Phase 3 – Personnes et portefeuilles**
+
+      - Création des personnes.
+      - Création des portefeuilles.
+      - Numéros associés.
+      - Couleurs et icônes.
+      - Soldes initiaux.
+    &lt;/list-item&gt;
+    &lt;list-item&gt;
+      **Phase 4 – Moteur financier**
+
+      &lt;badge color=&quot;success&quot;&gt;Cœur du projet&lt;/badge&gt;
+
+      - Dépenses.
+      - Revenus.
+      - Frais.
+      - Transferts.
+      - Annulations.
+      - Calcul des soldes.
+    &lt;/list-item&gt;
+    &lt;list-item&gt;
+      **Phase 5 – Gestion financière avancée**
+
+      - Objectifs.
+      - Budgets.
+      - Catégories.
+      - Dettes.
+      - Dépenses récurrentes.
+    &lt;/list-item&gt;
+    &lt;list-item&gt;
+      **Phase 6 – Rapports et statistiques**
+
+      - Graphiques.
+      - Historique.
+      - Comparaisons.
+      - Export PDF et Excel.
+    &lt;/list-item&gt;
+    &lt;list-item&gt;
+      **Phase 7 – Google Drive**
+
+      - Authentification Google.
+      - Sauvegarde chiffrée.
+      - Historique.
+      - Restauration.
+      - Gestion des erreurs réseau.
+    &lt;/list-item&gt;
+    &lt;list-item&gt;
+      **Phase 8 – Sécurité et publication**
+
+      - Tests unitaires.
+      - Tests d'intégration.
+      - Tests hors ligne.
+      - Tests de restauration.
+      - Optimisation.
+      - Génération APK.
+    &lt;/list-item&gt;
+  &lt;/list&gt;
+&lt;/box&gt;
+
+---
+
+# 19. Priorisation des fonctionnalités
+
+Pour éviter de développer trop de fonctionnalités simultanément, je recommande trois versions.
+
+| Fonctionnalité | V1 – Essentielle | V2 – Avancée | V3 – Premium |
+|---|:---:|:---:|:---:|
+| Gestion des personnes | &lt;badge color=&quot;success&quot;&gt;Oui&lt;/badge&gt; | | |
+| Portefeuilles personnalisés | &lt;badge color=&quot;success&quot;&gt;Oui&lt;/badge&gt; | | |
+| Numéros associés | &lt;badge color=&quot;success&quot;&gt;Oui&lt;/badge&gt; | | |
+| Dépenses et revenus | &lt;badge color=&quot;success&quot;&gt;Oui&lt;/badge&gt; | | |
+| Frais de retrait | &lt;badge color=&quot;success&quot;&gt;Oui&lt;/badge&gt; | | |
+| Transferts | &lt;badge color=&quot;success&quot;&gt;Oui&lt;/badge&gt; | | |
+| Fonctionnement hors ligne | &lt;badge color=&quot;success&quot;&gt;Oui&lt;/badge&gt; | | |
+| Google Drive Backup | &lt;badge color=&quot;success&quot;&gt;Oui&lt;/badge&gt; | | |
+| Protection PIN | &lt;badge color=&quot;success&quot;&gt;Oui&lt;/badge&gt; | | |
+| Rapports financiers | &lt;badge color=&quot;success&quot;&gt;Oui&lt;/badge&gt; | | |
+| Objectifs d'épargne | | &lt;badge color=&quot;info&quot;&gt;Oui&lt;/badge&gt; | |
+| Budgets | | &lt;badge color=&quot;info&quot;&gt;Oui&lt;/badge&gt; | |
+| Dettes et créances | | &lt;badge color=&quot;info&quot;&gt;Oui&lt;/badge&gt; | |
+| Justificatifs | | &lt;badge color=&quot;info&quot;&gt;Oui&lt;/badge&gt; | |
+| Dépenses récurrentes | | &lt;badge color=&quot;info&quot;&gt;Oui&lt;/badge&gt; | |
+| Assistant intelligent | | | &lt;badge color=&quot;discovery&quot;&gt;Oui&lt;/badge&gt; |
+| Analyses financières avancées | | | &lt;badge color=&quot;discovery&quot;&gt;Oui&lt;/badge&gt; |
+
+**Ma recommandation :** la V1 doit déjà être un produit utilisable et fiable. Il ne faut pas repousser la gestion des frais, les transferts, les propriétaires ou la sauvegarde à une version ultérieure : ces fonctionnalités sont au cœur de ton idée.
+
+---
+
+# 20. Risques techniques et solutions
+
+| Risque | Solution recommandée |
+|---|---|
+| Perte du téléphone | Sauvegarde Google Drive et export local |
+| Sauvegarde corrompue | Vérification d'intégrité avant restauration |
+| Perte de connexion | SQLite autonome |
+| Double transaction | Identifiants uniques et transactions SQL |
+| Erreur de calcul | Montants entiers et moteur financier centralisé |
+| Mauvais taux de change | Taux datés et historisés |
+| Modification accidentelle | Journal d'audit et opérations correctives |
+| Vol du téléphone | Chiffrement et verrouillage biométrique |
+| Conflit entre sauvegardes | Versionnement et confirmation avant remplacement |
+
+---
+
+# 21. Décisions de conception à respecter
+
+Voici les décisions que je considère essentielles pour la réussite du projet :
+
+1. Ne pas construire un backend obligatoire : l'application doit fonctionner intégralement en local.
+2. Ne pas utiliser Google Drive comme base de données opérationnelle : Drive sert de destination de sauvegarde.
+3. Ne pas stocker les soldes comme de simples valeurs modifiables sans historique.
+4. Ne pas mélanger les frais avec les dépenses principales dans les rapports.
+5. Ne pas mélanger les finances de différentes personnes.
+6. Ne pas additionner des devises différentes sans conversion.
+7. Ne pas supprimer directement les opérations financières validées.
+8. Ne jamais écraser automatiquement les données locales lors d'une restauration.
+9. Prévoir les migrations de base de données dès la première version.
+10. Protéger les données financières aussi bien sur le téléphone que dans les sauvegardes.
+
+---
+
+# 22. Proposition d'identité de l'application
+
+Je recommande une identité visuelle moderne, professionnelle et minimaliste.
+
+Quelques propositions de noms :
+
+&lt;grid columns={2} gap={2}&gt;
+  &lt;grid-item&gt;
+    &lt;box border radius=&quot;lg&quot; padding={3} gap={1}&gt;
+      &lt;icon name=&quot;wallet&quot; size=&quot;2xl&quot; color=&quot;#0D9488&quot;/&gt;
+      **MyWallet**
+      &lt;caption&gt;Simple et international&lt;/caption&gt;
+    &lt;/box&gt;
+  &lt;/grid-item&gt;
+  &lt;grid-item&gt;
+    &lt;box border radius=&quot;lg&quot; padding={3} gap={1}&gt;
+      &lt;icon name=&quot;chart-no-axes-combined&quot; size=&quot;2xl&quot; color=&quot;#6366F1&quot;/&gt;
+      **FinTrack**
+      &lt;caption&gt;Suivi financier professionnel&lt;/caption&gt;
+    &lt;/box&gt;
+  &lt;/grid-item&gt;
+  &lt;grid-item&gt;
+    &lt;box border radius=&quot;lg&quot; padding={3} gap={1}&gt;
+      &lt;icon name=&quot;landmark&quot; size=&quot;2xl&quot; color=&quot;#D97706&quot;/&gt;
+      **MonPatrimoine**
+      &lt;caption&gt;Gestion du patrimoine personnel&lt;/caption&gt;
+    &lt;/box&gt;
+  &lt;/grid-item&gt;
+  &lt;grid-item&gt;
+    &lt;box border radius=&quot;lg&quot; padding={3} gap={1}&gt;
+      &lt;icon name=&quot;coins&quot; size=&quot;2xl&quot; color=&quot;#16A34A&quot;/&gt;
+      **PocketLedger**
+      &lt;caption&gt;Registre financier personnel&lt;/caption&gt;
+    &lt;/box&gt;
+  &lt;/grid-item&gt;
+&lt;/grid&gt;
+
+---
+
+# 23. Décisions à prendre avant de commencer le développement
+
+Le cahier des charges définit déjà une architecture et un périmètre fonctionnel. Il reste quelques décisions produit qui peuvent influencer le modèle de données et l'architecture.
+
+Je te propose de confirmer ces six éléments avant de passer à la conception technique détaillée.
+
+{@body const [name,setName] = DIL.useState(&quot;FinTrack&quot;)}
+{@body const [sync,setSync] = DIL.useState(&quot;backup&quot;)}
+{@body const [owners,setOwners] = DIL.useState(&quot;both&quot;)}
+{@body const [currencies,setCurrencies] = DIL.useState(&quot;multi&quot;)}
+{@body const [security,setSecurity] = DIL.useState(&quot;both&quot;)}
+{@body const [scope,setScope] = DIL.useState(&quot;complete&quot;)}
+&lt;box border radius=&quot;2xl&quot; padding={3} gap={3}&gt;
+  **1. Quel nom souhaites-tu donner à l'application ?**
+  &lt;radio-group direction=&quot;col&quot; value={name} onChange={setName}&gt;
+    &lt;radio value=&quot;FinTrack&quot;&gt;FinTrack&lt;/radio&gt;
+    &lt;radio value=&quot;MyWallet&quot;&gt;MyWallet&lt;/radio&gt;
+    &lt;radio value=&quot;MonPatrimoine&quot;&gt;MonPatrimoine&lt;/radio&gt;
+    &lt;radio value=&quot;PocketLedger&quot;&gt;PocketLedger&lt;/radio&gt;
+  &lt;/radio-group&gt;
+  &lt;divider color=&quot;subtle&quot;/&gt;
+  **2. Comment souhaites-tu gérer Google Drive ?**
+  &lt;radio-group direction=&quot;col&quot; value={sync} onChange={setSync}&gt;
+    &lt;radio value=&quot;backup&quot;&gt;Sauvegarde et restauration manuelles&lt;/radio&gt;
+    &lt;radio value=&quot;automatic&quot;&gt;Sauvegarde automatique&lt;/radio&gt;
+    &lt;radio value=&quot;both&quot;&gt;Manuelle et automatique (recommandé)&lt;/radio&gt;
+  &lt;/radio-group&gt;
+  &lt;divider color=&quot;subtle&quot;/&gt;
+  **3. Qui peut être propriétaire des portefeuilles ?**
+  &lt;radio-group direction=&quot;col&quot; value={owners} onChange={setOwners}&gt;
+    &lt;radio value=&quot;self&quot;&gt;Moi uniquement&lt;/radio&gt;
+    &lt;radio value=&quot;both&quot;&gt;Moi et d'autres personnes (recommandé)&lt;/radio&gt;
+  &lt;/radio-group&gt;
+  &lt;divider color=&quot;subtle&quot;/&gt;
+  **4. Quelle gestion des devises souhaites-tu ?**
+  &lt;radio-group direction=&quot;col&quot; value={currencies} onChange={setCurrencies}&gt;
+    &lt;radio value=&quot;bif&quot;&gt;BIF uniquement&lt;/radio&gt;
+    &lt;radio value=&quot;multi&quot;&gt;Multi-devises (recommandé)&lt;/radio&gt;
+  &lt;/radio-group&gt;
+  &lt;divider color=&quot;subtle&quot;/&gt;
+  **5. Quel niveau de sécurité ?**
+  &lt;radio-group direction=&quot;col&quot; value={security} onChange={setSecurity}&gt;
+    &lt;radio value=&quot;pin&quot;&gt;PIN uniquement&lt;/radio&gt;
+    &lt;radio value=&quot;biometric&quot;&gt;Biométrie uniquement&lt;/radio&gt;
+    &lt;radio value=&quot;both&quot;&gt;PIN + biométrie (recommandé)&lt;/radio&gt;
+  &lt;/radio-group&gt;
+  &lt;divider color=&quot;subtle&quot;/&gt;
+  **6. Quel périmètre souhaites-tu développer en premier ?**
+  &lt;radio-group direction=&quot;col&quot; value={scope} onChange={setScope}&gt;
+    &lt;radio value=&quot;complete&quot;&gt;Toutes les fonctionnalités essentielles V1&lt;/radio&gt;
+    &lt;radio value=&quot;minimal&quot;&gt;Une première version minimale, puis évolution&lt;/radio&gt;
+  &lt;/radio-group&gt;
+  &lt;button block onClick={()=&gt;GenUI.issueNewTurn(&quot;Voici mes décisions pour le projet d'application financière Flutter : Nom : &quot;+name+&quot; ; Google Drive : &quot;+sync+&quot; ; Propriétaires : &quot;+owners+&quot; ; Devises : &quot;+currencies+&quot; ; Sécurité : &quot;+security+&quot; ; Périmètre : &quot;+scope+&quot;. Prépare maintenant le modèle de données SQLite/Drift complet, les entités, les relations, les règles métier détaillées, les use cases et le plan de développement technique étape par étape.&quot;)}&gt;Valider mes décisions&lt;/button&gt;
+&lt;/box&gt;
+
+**Étape suivante :** après ces décisions, nous pourrons établir le dossier technique de développement : schéma SQLite/Drift complet, entités Dart, repositories, use cases, gestion des soldes, moteur de transactions et architecture Google Drive, avant de commencer à coder l'application Flutter.</div></div>
+          </details>
+        </div>
+      </article>
+    </section>
+    <footer class="export-credit">
+      <p>Exported with chatgpt-md-export · built by <a href="https://samandari.dev" target="_blank" rel="noopener noreferrer">Samandari</a></p>
+    </footer>
+  </main>
+  <script>
+    const setAll = (open) => {
+      document.querySelectorAll("details.message-body").forEach((el) => {
+        el.open = open;
+      });
+    };
+    document.getElementById("expand-all")?.addEventListener("click", () => setAll(true));
+    document.getElementById("collapse-all")?.addEventListener("click", () => setAll(false));
+  </script>
+</body>
+</html>

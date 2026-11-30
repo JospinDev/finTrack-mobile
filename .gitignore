@@ -1,0 +1,16 @@
+# Outils locaux
+.qodo/
+.idea/
+.vscode/
+*.iml
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Secrets (doublon de securite : app/.gitignore les couvre deja)
+*.env
+!*.env.example
+*.keystore
+*.jks
+key.properties
