@@ -14,7 +14,7 @@ cd app
 flutter pub get
 dart run build_runner build      # après toute modification du schéma Drift
 flutter run                      # ou : flutter build apk --release
-flutter test                     # 55 tests
+flutter test                     # 62 tests
 ```
 
 Flutter 3.47 / Dart 3.13 · Android `minSdk 23` · package `dev.jospindev.fintrack`.
@@ -61,6 +61,29 @@ Tout changement d'état financier passe par `LedgerService`.
 
 Vérifié par test : retirer 100 000 BIF avec 2 000 de frais débite 102 000, et les
 rapports montrent 100 000 de dépense et 2 000 de frais, séparément.
+
+## Écran de lancement
+
+Deux couches, pour un enchaînement sans éclair blanc :
+
+1. **Fenêtre native Android** (`android/app/src/main/res`) : un simple fond bleu nuit
+   `#00143A`, sans l'icône Flutter par défaut qu'Android 12+ afficherait sinon.
+2. **Écran Flutter** (`features/splash/`) dans le même bleu, affiché pendant le vrai
+   travail de démarrage orchestré par `core/bootstrap/app_bootstrap.dart` :
+   ouverture de SQLite (et migration éventuelle), chargement des paramètres,
+   décision du verrouillage PIN, rattrapage des opérations récurrentes. La barre
+   avance à chaque étape et l'écran disparaît dès la dernière, **sans délai
+   artificiel** : moins d'une seconde, fondu compris, sur une base saine.
+
+Si une étape échoue (stockage plein pendant une migration, par exemple), l'écran
+affiche l'erreur et un bouton « Réessayer » au lieu de tourner indéfiniment, et le
+tableau de bord n'est jamais construit sur une base illisible.
+
+Seuls le logo et l'illustration centrale sont des images (`assets/splash/`),
+détourées de la maquette ; le nom, les textes, les pictogrammes, le fond et la
+progression sont dessinés par Flutter pour rester nets sur tout écran. Sur les
+petits téléphones, le sous-titre puis la rangée d'atouts s'effacent pour garder
+les illustrations lisibles.
 
 ## Frais bancaires mensuels
 
@@ -154,4 +177,5 @@ les écritures.
 | `v2_features_test.dart` | budgets et alertes, dettes, frais sans principal |
 | `backup_test.dart` | mot de passe, restauration sur un autre téléphone, archive corrompue, confirmation, schéma futur, réglages préservés |
 | `migration_test.dart` | une vraie base v1 sur disque rouverte en v2 : colonnes ajoutées, données intactes, fonctions v2 opérationnelles |
+| `splash_test.dart` | écran de lancement sans débordement sur Galaxy A13, petit téléphone 360 × 640 et police à 130 % ; erreur avec « Réessayer » ; base illisible ; disparition dès la fin du démarrage, sans délai ajouté |
 | `app_layout_test.dart` | l'app complète sur un écran de Galaxy A13, avec des données réalistes : les 20 écrans en mode masqué et révélé, plus la feuille « + », sans débordement ni plantage |

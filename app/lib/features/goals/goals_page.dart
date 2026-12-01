@@ -227,68 +227,22 @@ class _GoalCard extends ConsumerWidget {
     WidgetRef ref,
     GoalView goal,
   ) async {
-    final controller = TextEditingController();
-    final ok = await showModalBottomSheet<bool>(
+    final amount = await showModalBottomSheet<Money>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-        child: StatefulBuilder(
-          builder: (ctx, setSheetState) => SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(Gap.xl, 0, Gap.xl, Gap.xl),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Épargne vers ${goal.row.name}',
-                      style: ctx.text.titleLarge),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Ce montant suit votre progression. Il ne déplace pas '
-                    'd’argent entre vos portefeuilles.',
-                    style: ctx.text.bodySmall,
-                  ),
-                  const SizedBox(height: Gap.xl),
-                  AmountField(
-                    controller: controller,
-                    currencyCode: goal.row.currencyCode,
-                    label: 'Montant épargné',
-                    autofocus: true,
-                    accent: goal.palette.end,
-                    onChanged: (_) => setSheetState(() {}),
-                  ),
-                  const SizedBox(height: Gap.xxl),
-                  FilledButton(
-                    onPressed: controller.text.isEmpty
-                        ? null
-                        : () => Navigator.of(ctx).pop(true),
-                    child: const Text('Enregistrer'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+      builder: (_) => _ContributionSheet(goal: goal),
     );
-
-    if (ok == true) {
-      final amount =
-          parseAmount(controller.text, goal.row.currencyCode);
-      if (amount != null && amount.isPositive) {
-        final db = ref.read(databaseProvider);
-        await db.into(db.goalContributions).insert(
-              GoalContributionsCompanion.insert(
-                id: Ids.newId(),
-                goalId: goal.row.id,
-                amountMinor: amount.minor,
-                contributedAt: DateTime.now(),
-              ),
-            );
-      }
-    }
-    controller.dispose();
+    if (amount == null || !amount.isPositive) return;
+    final db = ref.read(databaseProvider);
+    await db.into(db.goalContributions).insert(
+          GoalContributionsCompanion.insert(
+            id: Ids.newId(),
+            goalId: goal.row.id,
+            amountMinor: amount.minor,
+            contributedAt: DateTime.now(),
+          ),
+        );
   }
 
   Future<void> _showGoalActions(
@@ -655,5 +609,72 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
         SnackBar(content: Text('Enregistrement impossible : $e')),
       );
     }
+  }
+}
+
+
+/// Owns its text controller: it is disposed with the sheet, after the closing
+/// animation, never while the field is still on screen. Disposing it from the
+/// caller right after `await showModalBottomSheet` crashed on a system back
+/// press while typing.
+class _ContributionSheet extends StatefulWidget {
+  const _ContributionSheet({required this.goal});
+  final GoalView goal;
+
+  @override
+  State<_ContributionSheet> createState() => _ContributionSheetState();
+}
+
+class _ContributionSheetState extends State<_ContributionSheet> {
+  final _amount = TextEditingController();
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final goal = widget.goal;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Gap.xl, 0, Gap.xl, Gap.xl),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Épargne vers ${goal.row.name}',
+                  style: context.text.titleLarge),
+              const SizedBox(height: 2),
+              Text(
+                'Ce montant suit votre progression. Il ne déplace pas '
+                'd’argent entre vos portefeuilles.',
+                style: context.text.bodySmall,
+              ),
+              const SizedBox(height: Gap.xl),
+              AmountField(
+                controller: _amount,
+                currencyCode: goal.row.currencyCode,
+                label: 'Montant épargné',
+                autofocus: true,
+                accent: goal.palette.end,
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: Gap.xxl),
+              FilledButton(
+                onPressed: _amount.text.isEmpty
+                    ? null
+                    : () => Navigator.of(context).pop(
+                          parseAmount(_amount.text, goal.row.currencyCode),
+                        ),
+                child: const Text('Enregistrer'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

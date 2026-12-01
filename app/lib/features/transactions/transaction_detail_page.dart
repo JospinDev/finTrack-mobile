@@ -419,45 +419,72 @@ class TransactionDetailPage extends ConsumerWidget {
     required String title,
     required String message,
     required String confirmLabel,
-  }) async {
-    final controller = TextEditingController();
-    final result = await showDialog<String>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Text(title),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(message, style: ctx.text.bodyMedium),
-              const SizedBox(height: Gap.lg),
-              FinTextField(
-                controller: controller,
-                label: 'Motif',
-                autofocus: true,
-                onChanged: (_) => setDialogState(() {}),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Retour'),
-            ),
-            FilledButton(
-              onPressed: controller.text.trim().isEmpty
-                  ? null
-                  : () => Navigator.of(ctx).pop(controller.text.trim()),
-              child: Text(confirmLabel),
+  }) =>
+      showDialog<String>(
+        context: context,
+        builder: (_) => _ReasonDialog(
+          title: title,
+          message: message,
+          confirmLabel: confirmLabel,
+        ),
+      );
+}
+
+/// Owns its controller so it outlives the dialog's closing animation.
+class _ReasonDialog extends StatefulWidget {
+  const _ReasonDialog({
+    required this.title,
+    required this.message,
+    required this.confirmLabel,
+  });
+
+  final String title;
+  final String message;
+  final String confirmLabel;
+
+  @override
+  State<_ReasonDialog> createState() => _ReasonDialogState();
+}
+
+class _ReasonDialogState extends State<_ReasonDialog> {
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(widget.title),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.message, style: context.text.bodyMedium),
+            const SizedBox(height: Gap.lg),
+            FinTextField(
+              controller: _reason,
+              label: 'Motif',
+              autofocus: true,
+              onChanged: (_) => setState(() {}),
             ),
           ],
         ),
-      ),
-    );
-    controller.dispose();
-    return result;
-  }
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Retour'),
+          ),
+          FilledButton(
+            onPressed: _reason.text.trim().isEmpty
+                ? null
+                : () => Navigator.of(context).pop(_reason.text.trim()),
+            child: Text(widget.confirmLabel),
+          ),
+        ],
+      );
 }
 
 class _EntryRow extends StatelessWidget {

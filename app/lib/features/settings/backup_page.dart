@@ -653,44 +653,11 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     );
   }
 
-  Future<String?> _askArchivePassword({required bool wrong}) {
-    final c = TextEditingController();
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.key_rounded, size: 30),
-        title: const Text('Mot de passe de la sauvegarde'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              wrong
-                  ? 'Mot de passe incorrect. Réessayez.'
-                  : 'Cette sauvegarde a été chiffrée avec un mot de passe '
-                      'qui n’est pas mémorisé sur ce téléphone.',
-              style: ctx.text.bodySmall?.copyWith(
-                  color: wrong ? ctx.c.error : null),
-            ),
-            const SizedBox(height: Gap.lg),
-            TextField(
-              controller: c,
-              obscureText: true,
-              autofocus: true,
-              decoration: const InputDecoration(labelText: 'Mot de passe'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Annuler')),
-          FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(c.text),
-              child: const Text('Déverrouiller')),
-        ],
-      ),
-    );
-  }
+  Future<String?> _askArchivePassword({required bool wrong}) =>
+      showDialog<String>(
+        context: context,
+        builder: (_) => _ArchivePasswordDialog(wrong: wrong),
+      );
 
   Future<void> _share(BackupHistoryRow row) async {
     final path = await ref.read(backupServiceProvider).pathOf(row.fileName);
@@ -855,4 +822,58 @@ class _PasswordSheetState extends ConsumerState<_PasswordSheet> {
       });
     }
   }
+}
+
+
+/// Owns its controller so it is released after the dialog has closed.
+class _ArchivePasswordDialog extends StatefulWidget {
+  const _ArchivePasswordDialog({required this.wrong});
+  final bool wrong;
+
+  @override
+  State<_ArchivePasswordDialog> createState() => _ArchivePasswordDialogState();
+}
+
+class _ArchivePasswordDialogState extends State<_ArchivePasswordDialog> {
+  final _password = TextEditingController();
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        icon: const Icon(Icons.key_rounded, size: 30),
+        title: const Text('Mot de passe de la sauvegarde'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              widget.wrong
+                  ? 'Mot de passe incorrect. Réessayez.'
+                  : 'Cette sauvegarde a été chiffrée avec un mot de passe '
+                      'qui n’est pas mémorisé sur ce téléphone.',
+              style: context.text.bodySmall
+                  ?.copyWith(color: widget.wrong ? context.c.error : null),
+            ),
+            const SizedBox(height: Gap.lg),
+            TextField(
+              controller: _password,
+              obscureText: true,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Mot de passe'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Annuler')),
+          FilledButton(
+              onPressed: () => Navigator.of(context).pop(_password.text),
+              child: const Text('Déverrouiller')),
+        ],
+      );
 }

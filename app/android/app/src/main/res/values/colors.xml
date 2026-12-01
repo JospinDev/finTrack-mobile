@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same navy as the top of the Flutter splash: the hand-off from the
+         native launch window to the first Flutter frame is seamless. -->
+    <color name="splash_navy">#00143A</color>
+</resources>

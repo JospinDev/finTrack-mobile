@@ -41,7 +41,8 @@ class _WalletDetailPageState extends ConsumerState<WalletDetailPage> {
     final hidden = !ref.watch(balanceVisibleProvider);
     final wallet = ref.watch(walletProvider(widget.walletId)).value;
     final stats = ref.watch(walletStatsProvider(widget.walletId)).value;
-    final txs = ref.watch(walletTransactionsProvider(widget.walletId)).value ??
+    final txs =
+        ref.watch(walletTransactionsProvider(widget.walletId)).value ??
         const <TxView>[];
 
     if (wallet == null) {
@@ -70,32 +71,38 @@ class _WalletDetailPageState extends ConsumerState<WalletDetailPage> {
             itemBuilder: (_) => [
               const PopupMenuItem(
                 value: 'edit',
-                child: Row(children: [
-                  Icon(Icons.edit_outlined, size: 18),
-                  SizedBox(width: Gap.md),
-                  Text('Modifier'),
-                ]),
+                child: Row(
+                  children: [
+                    Icon(Icons.edit_outlined, size: 18),
+                    SizedBox(width: Gap.md),
+                    Text('Modifier'),
+                  ],
+                ),
               ),
               const PopupMenuItem(
                 value: 'reconcile',
-                child: Row(children: [
-                  Icon(Icons.rule_rounded, size: 18),
-                  SizedBox(width: Gap.md),
-                  Text('Rapprocher le solde'),
-                ]),
+                child: Row(
+                  children: [
+                    Icon(Icons.rule_rounded, size: 18),
+                    SizedBox(width: Gap.md),
+                    Text('Rapprocher le solde'),
+                  ],
+                ),
               ),
               PopupMenuItem(
                 value: 'archive',
-                child: Row(children: [
-                  Icon(
-                    wallet.row.isArchived
-                        ? Icons.unarchive_outlined
-                        : Icons.archive_outlined,
-                    size: 18,
-                  ),
-                  const SizedBox(width: Gap.md),
-                  Text(wallet.row.isArchived ? 'Restaurer' : 'Archiver'),
-                ]),
+                child: Row(
+                  children: [
+                    Icon(
+                      wallet.row.isArchived
+                          ? Icons.unarchive_outlined
+                          : Icons.archive_outlined,
+                      size: 18,
+                    ),
+                    const SizedBox(width: Gap.md),
+                    Text(wallet.row.isArchived ? 'Restaurer' : 'Archiver'),
+                  ],
+                ),
               ),
             ],
           ),
@@ -115,7 +122,8 @@ class _WalletDetailPageState extends ConsumerState<WalletDetailPage> {
               revealIdentifier: _revealIdentifier,
               onToggleIdentifier: wallet.primaryIdentifier == null
                   ? null
-                  : () => setState(() => _revealIdentifier = !_revealIdentifier),
+                  : () =>
+                        setState(() => _revealIdentifier = !_revealIdentifier),
             ),
           ),
 
@@ -172,25 +180,57 @@ class _WalletDetailPageState extends ConsumerState<WalletDetailPage> {
                 children: [
                   _row(context, 'Solde initial', s.initial, hidden),
                   _divider(context),
-                  _row(context, 'Revenus encaissés', s.income, hidden,
-                      color: context.incomeColor, sign: '+'),
-                  _row(context, 'Transferts entrants', s.transferIn, hidden,
-                      color: context.transferColor, sign: '+'),
+                  _row(
+                    context,
+                    'Revenus encaissés',
+                    s.income,
+                    hidden,
+                    color: context.incomeColor,
+                    sign: '+',
+                  ),
+                  _row(
+                    context,
+                    'Transferts entrants',
+                    s.transferIn,
+                    hidden,
+                    color: context.transferColor,
+                    sign: '+',
+                  ),
                   _divider(context),
-                  _row(context, 'Dépenses et retraits', s.expense, hidden,
-                      color: context.expenseColor, sign: '−'),
-                  _row(context, 'Transferts sortants', s.transferOut, hidden,
-                      color: context.transferColor, sign: '−'),
-                  _row(context, 'Frais payés', s.fees, hidden,
-                      color: context.feeColor, sign: '−'),
+                  _row(
+                    context,
+                    'Dépenses et retraits',
+                    s.expense,
+                    hidden,
+                    color: context.expenseColor,
+                    sign: '−',
+                  ),
+                  _row(
+                    context,
+                    'Transferts sortants',
+                    s.transferOut,
+                    hidden,
+                    color: context.transferColor,
+                    sign: '−',
+                  ),
+                  _row(
+                    context,
+                    'Frais payés',
+                    s.fees,
+                    hidden,
+                    color: context.feeColor,
+                    sign: '−',
+                  ),
                   _divider(context),
                   Padding(
                     padding: const EdgeInsets.only(top: Gap.xs),
                     child: Row(
                       children: [
                         Expanded(
-                          child: Text('Solde actuel',
-                              style: context.text.titleSmall),
+                          child: Text(
+                            'Solde actuel',
+                            style: context.text.titleSmall,
+                          ),
                         ),
                         AmountText(
                           s.current,
@@ -211,8 +251,9 @@ class _WalletDetailPageState extends ConsumerState<WalletDetailPage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.md, Gap.xl, 0),
               child: FinCard(
-                color: context.feeColor
-                    .withValues(alpha: context.isDark ? 0.12 : 0.07),
+                color: context.feeColor.withValues(
+                  alpha: context.isDark ? 0.12 : 0.07,
+                ),
                 border: false,
                 child: Row(
                   children: [
@@ -241,17 +282,32 @@ class _WalletDetailPageState extends ConsumerState<WalletDetailPage> {
             child: FinCard(
               child: Column(
                 children: [
-                  _info(context, 'Propriétaire', wallet.owner.fullName,
-                      icon: Icons.person_outline_rounded,
-                      onTap: () => context.push('/persons/${wallet.owner.id}')),
-                  _info(context, 'Type', wallet.type.label,
-                      icon: Icons.category_outlined),
+                  _info(
+                    context,
+                    'Propriétaire',
+                    wallet.owner.fullName,
+                    icon: Icons.person_outline_rounded,
+                    onTap: () => context.push('/persons/${wallet.owner.id}'),
+                  ),
+                  _info(
+                    context,
+                    'Type',
+                    wallet.type.label,
+                    icon: Icons.category_outlined,
+                  ),
                   if (wallet.row.providerName?.isNotEmpty == true)
-                    _info(context, 'Opérateur', wallet.row.providerName!,
-                        icon: Icons.business_outlined),
-                  _info(context, 'Devise',
-                      '${wallet.row.currencyCode} · ${wallet.balance.currency.name}',
-                      icon: Icons.payments_outlined),
+                    _info(
+                      context,
+                      'Opérateur',
+                      wallet.row.providerName!,
+                      icon: Icons.business_outlined,
+                    ),
+                  _info(
+                    context,
+                    'Devise',
+                    '${wallet.row.currencyCode} · ${wallet.balance.currency.name}',
+                    icon: Icons.payments_outlined,
+                  ),
                   for (final id in wallet.identifiers)
                     _info(
                       context,
@@ -262,7 +318,8 @@ class _WalletDetailPageState extends ConsumerState<WalletDetailPage> {
                       icon: IdentifierType.parse(id.identifierType).icon,
                       trailing: IconButton(
                         onPressed: () => setState(
-                            () => _revealIdentifier = !_revealIdentifier),
+                          () => _revealIdentifier = !_revealIdentifier,
+                        ),
                         icon: Icon(
                           _revealIdentifier
                               ? Icons.visibility_off_rounded
@@ -272,16 +329,33 @@ class _WalletDetailPageState extends ConsumerState<WalletDetailPage> {
                       ),
                     ),
                   if (wallet.holderName != null)
-                    _info(context, 'Nom sur le compte', wallet.holderName!,
-                        icon: Icons.person_pin_rounded),
+                    _info(
+                      context,
+                      'Nom sur le compte',
+                      wallet.holderName!,
+                      icon: Icons.person_pin_rounded,
+                    ),
                   if (wallet.row.purpose?.isNotEmpty == true)
-                    _info(context, 'Objectif', wallet.row.purpose!,
-                        icon: Icons.flag_outlined),
+                    _info(
+                      context,
+                      'Objectif',
+                      wallet.row.purpose!,
+                      icon: Icons.flag_outlined,
+                    ),
                   if (wallet.row.description?.isNotEmpty == true)
-                    _info(context, 'Description', wallet.row.description!,
-                        icon: Icons.notes_rounded),
-                  _info(context, 'Opérations', '${s.txCount}',
-                      icon: Icons.receipt_long_outlined, last: true),
+                    _info(
+                      context,
+                      'Description',
+                      wallet.row.description!,
+                      icon: Icons.notes_rounded,
+                    ),
+                  _info(
+                    context,
+                    'Opérations',
+                    '${s.txCount}',
+                    icon: Icons.receipt_long_outlined,
+                    last: true,
+                  ),
                 ],
               ),
             ),
@@ -290,7 +364,9 @@ class _WalletDetailPageState extends ConsumerState<WalletDetailPage> {
           // ── History ──────────────────────────────────────────────────
           SectionHeader(
             'Historique',
-            subtitle: txs.isEmpty ? null : '${txs.length} opération${txs.length > 1 ? 's' : ''}',
+            subtitle: txs.isEmpty
+                ? null
+                : '${txs.length} opération${txs.length > 1 ? 's' : ''}',
             actionLabel: txs.isEmpty ? null : 'Filtrer',
             onAction: () {
               ref.read(txFilterProvider.notifier).setWallet(wallet.id);
@@ -325,9 +401,9 @@ class _WalletDetailPageState extends ConsumerState<WalletDetailPage> {
   }
 
   Widget _divider(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: Gap.sm),
-        child: Divider(color: context.c.outlineVariant),
-      );
+    padding: const EdgeInsets.symmetric(vertical: Gap.sm),
+    child: Divider(color: context.c.outlineVariant),
+  );
 
   Widget _row(
     BuildContext context,
@@ -336,33 +412,30 @@ class _WalletDetailPageState extends ConsumerState<WalletDetailPage> {
     bool hidden, {
     Color? color,
     String? sign,
-  }) =>
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(
-          children: [
-            if (sign != null) ...[
-              SizedBox(
-                width: 14,
-                child: Text(
-                  sign,
-                  style: context.text.labelLarge?.copyWith(color: color),
-                ),
-              ),
-            ],
-            Expanded(
-              child: Text(label, style: context.text.bodyMedium),
+  }) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      children: [
+        if (sign != null) ...[
+          SizedBox(
+            width: 14,
+            child: Text(
+              sign,
+              style: context.text.labelLarge?.copyWith(color: color),
             ),
-            AmountText(
-              value,
-              hidden: hidden,
-              withCode: false,
-              style: context.text.labelLarge,
-              color: color,
-            ),
-          ],
+          ),
+        ],
+        Expanded(child: Text(label, style: context.text.bodyMedium)),
+        AmountText(
+          value,
+          hidden: hidden,
+          withCode: false,
+          style: context.text.labelLarge,
+          color: color,
         ),
-      );
+      ],
+    ),
+  );
 
   Widget _info(
     BuildContext context,
@@ -372,41 +445,43 @@ class _WalletDetailPageState extends ConsumerState<WalletDetailPage> {
     VoidCallback? onTap,
     Widget? trailing,
     bool last = false,
-  }) =>
-      Column(
-        children: [
-          InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(Radii.sm),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: Gap.sm),
-              child: Row(
-                children: [
-                  if (icon != null) ...[
-                    Icon(icon, size: 18, color: context.c.onSurfaceVariant),
-                    const SizedBox(width: Gap.md),
-                  ],
-                  Expanded(child: Text(label, style: context.text.bodyMedium)),
-                  Flexible(
-                    child: Text(
-                      value,
-                      textAlign: TextAlign.end,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.text.labelLarge,
-                    ),
-                  ),
-                  ?trailing,
-                  if (onTap != null)
-                    Icon(Icons.chevron_right_rounded,
-                        size: 18, color: context.c.onSurfaceVariant),
-                ],
+  }) => Column(
+    children: [
+      InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(Radii.sm),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: Gap.sm),
+          child: Row(
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 18, color: context.c.onSurfaceVariant),
+                const SizedBox(width: Gap.md),
+              ],
+              Expanded(child: Text(label, style: context.text.bodyMedium)),
+              Flexible(
+                child: Text(
+                  value,
+                  textAlign: TextAlign.end,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.text.labelLarge,
+                ),
               ),
-            ),
+              ?trailing,
+              if (onTap != null)
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: context.c.onSurfaceVariant,
+                ),
+            ],
           ),
-          if (!last) Divider(color: context.c.outlineVariant, height: 1),
-        ],
-      );
+        ),
+      ),
+      if (!last) Divider(color: context.c.outlineVariant, height: 1),
+    ],
+  );
 
   Future<void> _onMenu(String value, WalletView wallet) async {
     switch (value) {
@@ -464,147 +539,166 @@ class _WalletDetailPageState extends ConsumerState<WalletDetailPage> {
   /// bank actually shows, and post the gap as a traceable correction rather
   /// than overwriting the balance.
   Future<void> _reconcile(WalletView wallet) async {
-    final controller = TextEditingController();
-    final reason = TextEditingController();
-
-    final result = await showModalBottomSheet<bool>(
+    // The sheet owns its controllers (see _ReconcileSheet): disposing them
+    // here, right after the await, crashed when back was pressed mid-typing.
+    final result = await showModalBottomSheet<({Money gap, String reason})>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-        child: StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            final declared = parseAmount(
-                  controller.text,
-                  wallet.row.currencyCode,
-                ) ??
-                Money.zero(wallet.row.currencyCode);
-            final gap = declared - wallet.balance;
+      builder: (_) => _ReconcileSheet(wallet: wallet),
+    );
+    if (result == null || !mounted) return;
 
-            return SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(Gap.xl, 0, Gap.xl, Gap.xl),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    try {
+      await ref
+          .read(ledgerProvider)
+          .post(
+            AdjustmentDraft(
+              walletId: wallet.id,
+              delta: result.gap,
+              date: DateTime.now(),
+              reason: result.reason,
+              description: 'Rapprochement de ${wallet.name}',
+            ),
+          );
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Correction enregistrée.')));
+    } on LedgerException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+}
+
+class _ReconcileSheet extends StatefulWidget {
+  const _ReconcileSheet({required this.wallet});
+  final WalletView wallet;
+
+  @override
+  State<_ReconcileSheet> createState() => _ReconcileSheetState();
+}
+
+class _ReconcileSheetState extends State<_ReconcileSheet> {
+  final _declared = TextEditingController();
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _declared.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final declared =
+        parseAmount(_declared.text, widget.wallet.row.currencyCode) ??
+        Money.zero(widget.wallet.row.currencyCode);
+    final gap = declared - widget.wallet.balance;
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Gap.xl, 0, Gap.xl, Gap.xl),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Rapprochement du solde', style: context.text.titleLarge),
+              const SizedBox(height: 2),
+              Text(
+                'Saisissez le solde que ${widget.wallet.name} affiche réellement. '
+                'L’écart sera enregistré comme une correction tracée.',
+                style: context.text.bodySmall,
+              ),
+              const SizedBox(height: Gap.xl),
+              FinCard(
+                color: context.c.surfaceContainerHighest,
+                child: Row(
                   children: [
-                    Text('Rapprochement du solde',
-                        style: ctx.text.titleLarge),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Saisissez le solde que ${wallet.name} affiche réellement. '
-                      'L’écart sera enregistré comme une correction tracée.',
-                      style: ctx.text.bodySmall,
-                    ),
-                    const SizedBox(height: Gap.xl),
-                    FinCard(
-                      color: ctx.c.surfaceContainerHighest,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text('Solde calculé par FinTrack',
-                                style: ctx.text.bodyMedium),
-                          ),
-                          AmountText(wallet.balance,
-                              style: ctx.text.titleSmall),
-                        ],
+                    Expanded(
+                      child: Text(
+                        'Solde calculé par FinTrack',
+                        style: context.text.bodyMedium,
                       ),
                     ),
-                    const SizedBox(height: Gap.xl),
-                    AmountField(
-                      controller: controller,
-                      currencyCode: wallet.row.currencyCode,
-                      label: 'Solde réel affiché',
-                      autofocus: true,
-                      onChanged: (_) => setSheetState(() {}),
-                    ),
-                    if (controller.text.isNotEmpty) ...[
-                      const SizedBox(height: Gap.lg),
-                      FinCard(
-                        color: gap.isZero
-                            ? ctx.incomeColor.withValues(alpha: 0.1)
-                            : ctx.feeColor.withValues(alpha: 0.1),
-                        border: false,
-                        child: Row(
-                          children: [
-                            Icon(
-                              gap.isZero
-                                  ? Icons.check_circle_rounded
-                                  : Icons.warning_amber_rounded,
-                              size: 18,
-                              color: gap.isZero
-                                  ? ctx.incomeColor
-                                  : ctx.feeColor,
-                            ),
-                            const SizedBox(width: Gap.md),
-                            Expanded(
-                              child: Text(
-                                gap.isZero
-                                    ? 'Les soldes concordent, aucune correction n’est nécessaire.'
-                                    : 'Écart de ${MoneyFormat.amount(gap, signed: true)} '
-                                        'à enregistrer comme correction.',
-                                style: ctx.text.bodySmall,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    if (!gap.isZero && controller.text.isNotEmpty) ...[
-                      const SizedBox(height: Gap.lg),
-                      FinTextField(
-                        controller: reason,
-                        label: 'Motif de la correction',
-                        hint: 'Opération oubliée, frais non enregistrés…',
-                        icon: Icons.help_outline_rounded,
-                        onChanged: (_) => setSheetState(() {}),
-                      ),
-                    ],
-                    const SizedBox(height: Gap.xxl),
-                    FilledButton(
-                      onPressed: controller.text.isEmpty ||
-                              gap.isZero ||
-                              reason.text.trim().isEmpty
-                          ? null
-                          : () => Navigator.of(ctx).pop(true),
-                      child: const Text('Enregistrer la correction'),
+                    AmountText(
+                      widget.wallet.balance,
+                      style: context.text.titleSmall,
                     ),
                   ],
                 ),
               ),
-            );
-          },
+              const SizedBox(height: Gap.xl),
+              AmountField(
+                controller: _declared,
+                currencyCode: widget.wallet.row.currencyCode,
+                label: 'Solde réel affiché',
+                autofocus: true,
+                onChanged: (_) => setState(() {}),
+              ),
+              if (_declared.text.isNotEmpty) ...[
+                const SizedBox(height: Gap.lg),
+                FinCard(
+                  color: gap.isZero
+                      ? context.incomeColor.withValues(alpha: 0.1)
+                      : context.feeColor.withValues(alpha: 0.1),
+                  border: false,
+                  child: Row(
+                    children: [
+                      Icon(
+                        gap.isZero
+                            ? Icons.check_circle_rounded
+                            : Icons.warning_amber_rounded,
+                        size: 18,
+                        color: gap.isZero
+                            ? context.incomeColor
+                            : context.feeColor,
+                      ),
+                      const SizedBox(width: Gap.md),
+                      Expanded(
+                        child: Text(
+                          gap.isZero
+                              ? 'Les soldes concordent, aucune correction n’est nécessaire.'
+                              : 'Écart de ${MoneyFormat.amount(gap, signed: true)} '
+                                    'à enregistrer comme correction.',
+                          style: context.text.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (!gap.isZero && _declared.text.isNotEmpty) ...[
+                const SizedBox(height: Gap.lg),
+                FinTextField(
+                  controller: _reason,
+                  label: 'Motif de la correction',
+                  hint: 'Opération oubliée, frais non enregistrés…',
+                  icon: Icons.help_outline_rounded,
+                  onChanged: (_) => setState(() {}),
+                ),
+              ],
+              const SizedBox(height: Gap.xxl),
+              FilledButton(
+                onPressed:
+                    _declared.text.isEmpty ||
+                        gap.isZero ||
+                        _reason.text.trim().isEmpty
+                    ? null
+                    : () =>
+                          Navigator.of(context)
+                              .pop((gap: gap, reason: _reason.text.trim())),
+                child: const Text('Enregistrer la correction'),
+              ),
+            ],
+          ),
         ),
       ),
     );
-
-    if (result == true && mounted) {
-      final declared =
-          parseAmount(controller.text, wallet.row.currencyCode)!;
-      final gap = declared - wallet.balance;
-      try {
-        await ref.read(ledgerProvider).post(
-              AdjustmentDraft(
-                walletId: wallet.id,
-                delta: gap,
-                date: DateTime.now(),
-                reason: reason.text.trim(),
-                description: 'Rapprochement de ${wallet.name}',
-              ),
-            );
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Correction enregistrée.')),
-        );
-      } on LedgerException catch (e) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    }
-
-    controller.dispose();
-    reason.dispose();
   }
 }
 
@@ -623,23 +717,22 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FinCard(
-        onTap: onTap,
-        padding: const EdgeInsets.symmetric(vertical: Gap.md),
-        child: Column(
-          children: [
-            Icon(icon, size: 20, color: color),
-            const SizedBox(height: Gap.xs),
-            Text(
-              label,
-              style: context.text.labelMedium,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+    onTap: onTap,
+    padding: const EdgeInsets.symmetric(vertical: Gap.md),
+    child: Column(
+      children: [
+        Icon(icon, size: 20, color: color),
+        const SizedBox(height: Gap.xs),
+        Text(
+          label,
+          style: context.text.labelMedium,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
-      );
+      ],
+    ),
+  );
 }
-
 
 /// Shows the automatic monthly charge configured on this wallet, if any.
 class _MonthlyFeeCard extends ConsumerWidget {
@@ -662,8 +755,12 @@ class _MonthlyFeeCard extends ConsumerWidget {
         onTap: () => context.push('/wallets/$walletId/edit'),
         child: Row(
           children: [
-            IconChip(Icons.event_repeat_rounded,
-                color: context.feeColor, size: 44, iconSize: 20),
+            IconChip(
+              Icons.event_repeat_rounded,
+              color: context.feeColor,
+              size: 44,
+              iconSize: 20,
+            ),
             const SizedBox(width: Gap.md),
             Expanded(
               child: Column(
@@ -672,8 +769,10 @@ class _MonthlyFeeCard extends ConsumerWidget {
                   Row(
                     children: [
                       Flexible(
-                        child: Text('Frais mensuels',
-                            style: context.text.titleSmall),
+                        child: Text(
+                          'Frais mensuels',
+                          style: context.text.titleSmall,
+                        ),
                       ),
                       const SizedBox(width: Gap.sm),
                       AmountText(
@@ -694,8 +793,10 @@ class _MonthlyFeeCard extends ConsumerWidget {
                 ],
               ),
             ),
-            Icon(Icons.chevron_right_rounded,
-                color: context.c.onSurfaceVariant),
+            Icon(
+              Icons.chevron_right_rounded,
+              color: context.c.onSurfaceVariant,
+            ),
           ],
         ),
       ),

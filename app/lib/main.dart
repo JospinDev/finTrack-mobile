@@ -3,16 +3,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/date_symbol_data_local.dart';
-import 'package:intl/intl.dart';
 
 import 'app_router.dart';
 import 'core/backup/drive_service.dart';
+import 'core/bootstrap/app_bootstrap.dart';
 import 'core/providers/app_providers.dart';
 import 'core/providers/feature_providers.dart';
+import 'core/recurring/recurring_engine.dart';
 import 'core/security/security_service.dart';
 import 'core/theme/app_theme.dart';
 import 'features/settings/lock_screen.dart';
+import 'features/splash/splash_screen.dart';
 
 /// Lets background jobs (automatic fees, backups) report to whichever screen
 /// is showing, without holding a BuildContext.
@@ -20,11 +21,6 @@ final rootMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  // French formatting is loaded eagerly: every amount and date in the app
-  // goes through it, and a late load would make the first frame flash.
-  initializeDateFormatting('fr');
-  Intl.defaultLocale = 'fr';
 
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
@@ -34,6 +30,9 @@ Future<void> main() async {
   );
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
+  // No awaited work here: the first Flutter frame is the splash, painted in
+  // the same navy as the native launch screen, and everything slow happens
+  // behind it in AppBootstrap.
   runApp(const ProviderScope(child: FinTrackApp()));
 }
 
@@ -57,11 +56,8 @@ class FinTrackApp extends ConsumerWidget {
   }
 }
 
-/// Wraps the whole app with the lock gate and the idle timer.
-///
-/// Two behaviours live here so no individual screen has to think about them:
-/// the lock screen covers everything while the app is locked, and any touch
-/// anywhere resets the inactivity countdown (§10.2).
+/// Wraps the whole app: the splash until start-up is done, then the lock gate
+/// and the idle timer, so no individual screen has to think about them.
 class _AppGate extends ConsumerStatefulWidget {
   const _AppGate({required this.child});
   final Widget child;
@@ -76,10 +72,11 @@ class _AppGateState extends ConsumerState<_AppGate>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _resolveInitialLock();
-      _runBackgroundJobs();
-    });
+    // Providers cannot change while the tree is building, so start-up is
+    // kicked off right after the first frame — the splash is already shown.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => ref.read(bootstrapProvider.notifier).start(),
+    );
   }
 
   @override
@@ -88,18 +85,9 @@ class _AppGateState extends ConsumerState<_AppGate>
     super.dispose();
   }
 
-  /// With no PIN configured there is nothing to unlock, so the app opens
-  /// straight onto the dashboard rather than showing a keypad nobody set.
-  Future<void> _resolveInitialLock() async {
-    final hasPin = await ref.read(securityServiceProvider).hasPin();
-    final enabled = ref.read(settingsValueProvider).pinEnabled;
-    if (!hasPin || !enabled) {
-      ref.read(lockProvider.notifier).unlock();
-    }
-  }
-
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!ref.read(bootstrapProvider).ready) return;
     if (state == AppLifecycleState.resumed) {
       ref.read(lockProvider.notifier).onResume();
       _runBackgroundJobs();
@@ -112,35 +100,78 @@ class _AppGateState extends ConsumerState<_AppGate>
     }
   }
 
-  /// Catches up recurring operations (monthly bank fees on the 1st, rent…)
-  /// and, when enabled, sends the daily Drive backup. Both are idempotent:
-  /// running them on every resume can never charge or upload twice.
+  /// On resume: catches up recurring operations and, when enabled, sends the
+  /// daily Drive backup. Both are idempotent — never charged or sent twice.
   Future<void> _runBackgroundJobs() async {
     try {
-      final report = await ref.read(recurringEngineProvider).runDue();
-      if (!report.isEmpty) {
-        final first = report.posted.first;
-        rootMessengerKey.currentState?.showSnackBar(
-          SnackBar(
-            content: Text(
-              report.count == 1
-                  ? '${first.rule.name} enregistré automatiquement'
-                  : '${report.count} opérations récurrentes enregistrées '
-                      'automatiquement',
-            ),
-          ),
-        );
-      }
+      _announce(await ref.read(recurringEngineProvider).runDue());
     } catch (e) {
       debugPrint('FinTrack: recurring run failed: $e');
     }
     unawaited(ref.read(driveServiceProvider).autoBackupIfDue());
   }
 
+  void _announce(RecurringRunReport? report) {
+    if (report == null || report.isEmpty) return;
+    rootMessengerKey.currentState?.showSnackBar(
+      SnackBar(
+        content: Text(
+          report.count == 1
+              ? '${report.posted.first.rule.name} enregistré automatiquement'
+              : '${report.count} opérations récurrentes enregistrées '
+                  'automatiquement',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final locked = ref.watch(lockProvider).locked;
+    final boot = ref.watch(bootstrapProvider);
 
+    // Start-up just finished: say what was posted while starting, and let
+    // the daily backup run in the background.
+    ref.listen<BootState>(bootstrapProvider, (previous, next) {
+      if (previous?.ready != true && next.ready) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _announce(next.report);
+          unawaited(ref.read(driveServiceProvider).autoBackupIfDue());
+        });
+      }
+    });
+
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 480),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      // The default layout is a loose Stack, which would let the app
+      // shrink-wrap — the very bug that once left the screen blank.
+      layoutBuilder: (current, previous) => Stack(
+        fit: StackFit.expand,
+        children: [...previous, ?current],
+      ),
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 1.02, end: 1).animate(animation),
+          child: child,
+        ),
+      ),
+      child: boot.ready
+          ? KeyedSubtree(key: const ValueKey('app'), child: _unlockedApp())
+          : AnnotatedRegion<SystemUiOverlayStyle>(
+              key: const ValueKey('splash'),
+              value: SystemUiOverlayStyle.light,
+              child: SplashScreen(
+                state: boot,
+                onRetry: () => ref.read(bootstrapProvider.notifier).retry(),
+              ),
+            ),
+    );
+  }
+
+  Widget _unlockedApp() {
+    final locked = ref.watch(lockProvider).locked;
     return Listener(
       onPointerDown: (_) => ref.read(lockProvider.notifier).touch(),
       child: Stack(
@@ -150,9 +181,9 @@ class _AppGateState extends ConsumerState<_AppGate>
         children: [
           widget.child,
           if (locked)
-            // The lock screen is a full-screen overlay rather than a route:
-            // the navigation stack underneath is preserved, so unlocking
-            // returns the user exactly where they were.
+            // A full-screen overlay rather than a route: the navigation stack
+            // underneath is preserved, so unlocking returns the user exactly
+            // where they were.
             const Positioned.fill(
               child: Material(child: LockScreen()),
             ),
