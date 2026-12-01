@@ -1,5 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../../core/attachments/attachment_store.dart';
 
 import '../../core/database/database.dart';
 import '../../core/database/enums.dart';
@@ -8,11 +13,13 @@ import '../../core/ledger/views.dart';
 import '../../core/money/money.dart';
 import '../../core/money/money_format.dart';
 import '../../core/providers/app_providers.dart';
+import '../../core/providers/feature_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/amount_text.dart';
 import '../../shared/widgets/form_fields.dart';
 import '../../shared/widgets/pickers.dart';
 import '../../shared/widgets/surfaces.dart';
+import '../budgets/budgets_page.dart' show showBudgetAlerts;
 
 /// One screen records every kind of money movement.
 ///
@@ -56,6 +63,10 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
   bool _feeOpen = false;
   bool _detailsOpen = false;
   bool _submitting = false;
+
+  /// Receipts picked before saving; copied into private storage once the
+  /// operation exists.
+  final List<XFile> _receipts = [];
   String? _amountError;
   String? _walletError;
   String? _destinationError;
@@ -287,10 +298,12 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
                         children: [
                           Text('Solde disponible : ',
                               style: context.text.bodySmall),
-                          AmountText(
-                            _wallet!.balance,
-                            hidden: hidden,
-                            style: context.text.labelLarge,
+                          Flexible(
+                            child: AmountText(
+                              _wallet!.balance,
+                              hidden: hidden,
+                              style: context.text.labelLarge,
+                            ),
                           ),
                         ],
                       ),
@@ -400,6 +413,14 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
                       final d = await pickDateTime(context, initial: _date);
                       if (d != null) setState(() => _date = d);
                     },
+                  ),
+
+                  // ── Receipts ─────────────────────────────────────────
+                  const SizedBox(height: Gap.lg),
+                  _ReceiptsSection(
+                    files: _receipts,
+                    onAdd: _addReceipt,
+                    onRemove: (f) => setState(() => _receipts.remove(f)),
                   ),
 
                   // ── Optional details ─────────────────────────────────
@@ -650,11 +671,28 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
         );
       }
 
+      final db = ref.read(databaseProvider);
+      if (_receipts.isNotEmpty) {
+        await AttachmentStore(db).attach(posted.id, _receipts);
+      }
+
+      // An outflow may have pushed a budget over 70 / 90 / 100 %. Warn now,
+      // while the user still has the context of what they just spent.
+      if (_isOutflow || _type == TxType.transfer) {
+        final alerts = await ref.read(budgetServiceProvider).evaluateAlerts();
+        if (alerts.isNotEmpty && mounted) {
+          await showBudgetAlerts(context, alerts);
+        }
+      }
+
       if (!mounted) return;
+      // Captured before popping: this page's context is about to go away.
+      final messenger = ScaffoldMessenger.of(context);
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(
-          content: Text('${_type.label} enregistrée · ${posted.reference}'),
+          content: Text('${_type.label} enregistr\u00E9e \u00B7 ${posted.reference}'
+              '${_receipts.isEmpty ? '' : ' \u00B7 ${_receipts.length} justificatif${_receipts.length > 1 ? 's' : ''}'}'),
           duration: const Duration(seconds: 3),
         ),
       );
@@ -671,6 +709,34 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
     }
   }
 
+  Future<void> _addReceipt() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      useSafeArea: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_rounded),
+              title: const Text('Prendre une photo'),
+              onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_rounded),
+              title: const Text('Choisir dans la galerie'),
+              onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null) return;
+    final file =
+        await AttachmentStore(ref.read(databaseProvider)).pick(source);
+    if (file != null && mounted) setState(() => _receipts.add(file));
+  }
+
   static String _typeHint(TxType t) => switch (t) {
         TxType.expense => 'Argent utilisé depuis un portefeuille',
         TxType.income => 'Argent ajouté à un portefeuille',
@@ -682,6 +748,9 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
         TxType.externalTransfer => 'Envoi vers un compte externe',
         TxType.adjustment => 'Correction de solde tracée',
         TxType.reversal => 'Contre-passation d’une opération',
+        TxType.fee => 'Frais sans montant principal',
+        TxType.debtOut => 'Prêt accordé ou dette remboursée',
+        TxType.debtIn => 'Emprunt ou remboursement reçu',
       };
 }
 
@@ -1027,6 +1096,112 @@ class _SummaryBar extends StatelessWidget {
                   overflow: TextOverflow.ellipsis),
             ),
             AmountText(value, style: context.text.labelLarge, color: color),
+          ],
+        ),
+      );
+}
+
+
+/// Receipt thumbnails with an add tile. The proof sits right next to the
+/// amount it justifies.
+class _ReceiptsSection extends StatelessWidget {
+  const _ReceiptsSection({
+    required this.files,
+    required this.onAdd,
+    required this.onRemove,
+  });
+
+  final List<XFile> files;
+  final VoidCallback onAdd;
+  final ValueChanged<XFile> onRemove;
+
+  @override
+  Widget build(BuildContext context) => FinCard(
+        padding: const EdgeInsets.all(Gap.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                IconChip(Icons.receipt_long_rounded, size: 38, iconSize: 18),
+                const SizedBox(width: Gap.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Justificatifs', style: context.text.titleSmall),
+                      Text(
+                        files.isEmpty
+                            ? 'Re\u00E7u, facture ou capture du SMS'
+                            : '${files.length} photo${files.length > 1 ? 's' : ''}',
+                        style: context.text.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                if (files.isEmpty)
+                  IconButton.filledTonal(
+                    onPressed: onAdd,
+                    icon: const Icon(Icons.add_a_photo_rounded, size: 20),
+                  ),
+              ],
+            ),
+            if (files.isNotEmpty) ...[
+              const SizedBox(height: Gap.md),
+              SizedBox(
+                height: 76,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    for (final f in files)
+                      Padding(
+                        padding: const EdgeInsets.only(right: Gap.sm),
+                        child: Stack(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(Radii.md),
+                              child: Image.file(
+                                File(f.path),
+                                width: 76,
+                                height: 76,
+                                fit: BoxFit.cover,
+                                cacheWidth: 200,
+                              ),
+                            ),
+                            Positioned(
+                              top: 2,
+                              right: 2,
+                              child: GestureDetector(
+                                onTap: () => onRemove(f),
+                                child: const CircleAvatar(
+                                  radius: 11,
+                                  backgroundColor: Colors.black54,
+                                  child: Icon(Icons.close_rounded,
+                                      size: 14, color: Colors.white),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    InkWell(
+                      onTap: onAdd,
+                      borderRadius: BorderRadius.circular(Radii.md),
+                      child: Container(
+                        width: 76,
+                        height: 76,
+                        decoration: BoxDecoration(
+                          border: Border.all(color: context.c.outline),
+                          borderRadius: BorderRadius.circular(Radii.md),
+                        ),
+                        child: Icon(Icons.add_rounded,
+                            color: context.c.onSurfaceVariant),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       );

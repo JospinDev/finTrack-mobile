@@ -138,6 +138,49 @@ class ProfilePage extends ConsumerWidget {
             ),
           ]),
 
+          const SectionHeader('Planification'),
+          _group(context, [
+            _Entry(
+              icon: Icons.donut_large_rounded,
+              color: FinColors.accent,
+              title: 'Budgets',
+              subtitle: 'Limites et alertes à 70, 90 et 100 %',
+              onTap: () => context.push('/budgets'),
+            ),
+            _Entry(
+              icon: Icons.handshake_rounded,
+              color: FinColors.transfer,
+              title: 'Dettes et prêts',
+              subtitle: 'Argent prêté, emprunté, remboursements',
+              onTap: () => context.push('/debts'),
+            ),
+            _Entry(
+              icon: Icons.event_repeat_rounded,
+              color: FinColors.fee,
+              title: 'Opérations récurrentes',
+              subtitle: 'Loyer, abonnements, frais bancaires mensuels',
+              onTap: () => context.push('/recurring'),
+            ),
+          ]),
+
+          const SectionHeader('Intelligence'),
+          _group(context, [
+            _Entry(
+              icon: Icons.auto_awesome_rounded,
+              color: FinColors.accent,
+              title: 'Assistant financier',
+              subtitle: 'Habitudes, frais excessifs, possibilités d’épargne',
+              onTap: () => context.push('/assistant'),
+            ),
+            _Entry(
+              icon: Icons.query_stats_rounded,
+              color: FinColors.brand,
+              title: 'Analyses avancées',
+              subtitle: 'Patrimoine sur 12 mois, coût réel des frais',
+              onTap: () => context.push('/analytics'),
+            ),
+          ]),
+
           const SectionHeader('Données et sécurité'),
           _group(context, [
             _Entry(

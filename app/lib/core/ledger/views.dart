@@ -85,10 +85,15 @@ class TxView {
         .reduce((a, b) => a + b);
   }
 
+  /// True when a recurring rule posted this operation on its own.
+  bool get isAutomatic => row.recurringId != null;
+
   /// The headline amount: what the user thinks of as "the amount".
   Money get principalAmount {
     final p = principals;
-    if (p.isEmpty) return Money.zero('BIF');
+    // A pure fee (monthly account charge) has no principal: the fee *is*
+    // the amount.
+    if (p.isEmpty) return entries.isEmpty ? Money.zero('BIF') : fee;
     if (type == TxType.transfer) {
       final out = p.firstWhere(
         (e) => EntryType.parse(e.entryType) == EntryType.debit,

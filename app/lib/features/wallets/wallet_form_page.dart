@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show BooleanExpressionOperators, Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,7 +6,10 @@ import '../../core/database/database.dart';
 import '../../core/database/enums.dart';
 import '../../core/ledger/views.dart';
 import '../../core/money/money.dart';
+import '../../core/money/money_format.dart';
 import '../../core/providers/app_providers.dart';
+import '../../core/providers/feature_providers.dart';
+import '../../core/recurring/recurring_engine.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/ids.dart';
@@ -47,6 +50,11 @@ class _WalletFormPageState extends ConsumerState<WalletFormPage> {
   IdentifierType _identifierType = IdentifierType.phone;
   bool _excludeFromTotal = false;
 
+  // Monthly account fee (bank-like wallets).
+  final _feeAmount = TextEditingController();
+  bool _feeOn = false;
+  int _feeDay = 1;
+
   bool _loaded = false;
   bool _saving = false;
   String? _nameError;
@@ -84,8 +92,19 @@ class _WalletFormPageState extends ConsumerState<WalletFormPage> {
       return;
     }
 
+    final feeRule =
+        await ref.read(recurringEngineProvider).walletFeeRule(wallet.id);
+
     final id = wallet.primaryIdentifier;
     setState(() {
+      if (feeRule != null && feeRule.isActive) {
+        _feeOn = true;
+        _feeDay = feeRule.dayOfMonth ?? 1;
+        _feeAmount.text = Money(feeRule.amountMinor, feeRule.currencyCode)
+            .asDouble
+            .toStringAsFixed(
+                Money(0, feeRule.currencyCode).currency.decimalDigits);
+      }
       _name.text = wallet.name;
       _provider.text = wallet.row.providerName ?? '';
       _purpose.text = wallet.row.purpose ?? '';
@@ -119,6 +138,7 @@ class _WalletFormPageState extends ConsumerState<WalletFormPage> {
       _description,
       _identifier,
       _holder,
+      _feeAmount,
     ]) {
       c.dispose();
     }
@@ -361,6 +381,26 @@ class _WalletFormPageState extends ConsumerState<WalletFormPage> {
             ),
           ),
 
+          if (_feeApplies || _feeOn) ...[
+            const SectionHeader(
+              'Frais mensuels',
+              subtitle:
+                  'Tenue de compte pr\u00E9lev\u00E9e automatiquement par la banque.',
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Gap.xl),
+              child: _MonthlyFeeSection(
+                enabled: _feeOn,
+                amount: _feeAmount,
+                currencyCode: _currency,
+                day: _feeDay,
+                onToggle: (v) => setState(() => _feeOn = v),
+                onDay: (d) => setState(() => _feeDay = d),
+                onChanged: () => setState(() {}),
+              ),
+            ),
+          ],
+
           const SectionHeader(
             'Numéro associé',
             subtitle: 'Pour reconnaître le compte parmi plusieurs similaires.',
@@ -547,6 +587,15 @@ class _WalletFormPageState extends ConsumerState<WalletFormPage> {
       return;
     }
 
+    if (_feeOn) {
+      final fee = parseAmount(_feeAmount.text, _currency);
+      if (fee == null || !fee.isPositive) {
+        setState(() => _error =
+            'Indiquez le montant des frais mensuels, ou d\u00E9sactivez-les.');
+        return;
+      }
+    }
+
     setState(() => _saving = true);
     final db = ref.read(databaseProvider);
 
@@ -573,6 +622,7 @@ class _WalletFormPageState extends ConsumerState<WalletFormPage> {
             ),
           );
           await _saveIdentifier(db, widget.walletId!);
+          await _saveMonthlyFee(db, widget.walletId!);
           await db.logAudit(
             entity: 'wallet',
             entityId: widget.walletId!,
@@ -605,6 +655,7 @@ class _WalletFormPageState extends ConsumerState<WalletFormPage> {
                 ),
               );
           await _saveIdentifier(db, id);
+          await _saveMonthlyFee(db, id);
           await db.logAudit(
             entity: 'wallet',
             entityId: id,
@@ -622,6 +673,33 @@ class _WalletFormPageState extends ConsumerState<WalletFormPage> {
         _error = 'Enregistrement impossible : $e';
       });
     }
+  }
+
+  /// Bank, card and savings accounts are the ones banks charge a monthly
+  /// maintenance fee on; the section stays out of the way for the others.
+  bool get _feeApplies =>
+      _type == WalletType.bank ||
+      _type == WalletType.card ||
+      _type == WalletType.savings;
+
+  /// Saved inside the wallet's own transaction: either both are recorded or
+  /// neither is.
+  Future<void> _saveMonthlyFee(AppDatabase db, String walletId) async {
+    final amount = _feeOn ? parseAmount(_feeAmount.text, _currency) : null;
+    final feeCategory = await (db.select(db.categories)
+          ..where((c) =>
+              c.name.equals('Frais bancaires') &
+              c.kind.equals(CategoryKind.expense.name))
+          ..limit(1))
+        .getSingleOrNull();
+    await RecurringEngine(db).setWalletFee(
+      walletId: walletId,
+      walletName: _name.text.trim(),
+      currencyCode: _currency,
+      amount: amount,
+      dayOfMonth: _feeDay,
+      categoryId: feeCategory?.id,
+    );
   }
 
   Future<void> _saveIdentifier(AppDatabase db, String walletId) async {
@@ -643,4 +721,176 @@ class _WalletFormPageState extends ConsumerState<WalletFormPage> {
   }
 
   static String? _nullable(String s) => s.trim().isEmpty ? null : s.trim();
+}
+
+
+/// The monthly fee block: a switch, the amount, the day, and a plain-language
+/// confirmation of exactly what will happen and when.
+class _MonthlyFeeSection extends StatelessWidget {
+  const _MonthlyFeeSection({
+    required this.enabled,
+    required this.amount,
+    required this.currencyCode,
+    required this.day,
+    required this.onToggle,
+    required this.onDay,
+    required this.onChanged,
+  });
+
+  final bool enabled;
+  final TextEditingController amount;
+  final String currencyCode;
+  final int day;
+  final ValueChanged<bool> onToggle;
+  final ValueChanged<int> onDay;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final fee = parseAmount(amount.text, currencyCode);
+    final first = RecurringEngine.nextMonthlyAfter(DateTime.now(), day);
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      decoration: BoxDecoration(
+        color: enabled
+            ? context.feeColor.withValues(alpha: context.isDark ? 0.1 : 0.06)
+            : context.c.surface,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(
+          color: enabled
+              ? context.feeColor.withValues(alpha: 0.35)
+              : context.c.outlineVariant,
+        ),
+      ),
+      padding: const EdgeInsets.all(Gap.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              IconChip(Icons.event_repeat_rounded,
+                  color: context.feeColor, size: 38, iconSize: 18),
+              const SizedBox(width: Gap.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('La banque prélève des frais chaque mois',
+                        style: context.text.titleSmall),
+                    Text(
+                      enabled ? 'Activé' : 'Aucun frais mensuel',
+                      style: context.text.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              Switch(value: enabled, onChanged: onToggle),
+            ],
+          ),
+          AnimatedCrossFade(
+            duration: const Duration(milliseconds: 240),
+            crossFadeState:
+                enabled ? CrossFadeState.showSecond : CrossFadeState.showFirst,
+            firstChild: const SizedBox(width: double.infinity),
+            secondChild: Padding(
+              padding: const EdgeInsets.only(top: Gap.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AmountField(
+                    controller: amount,
+                    currencyCode: currencyCode,
+                    label: 'Montant prélevé chaque mois',
+                    accent: context.feeColor,
+                    onChanged: (_) => onChanged(),
+                  ),
+                  const SizedBox(height: Gap.lg),
+                  PickerRow(
+                    label: 'Jour du prélèvement',
+                    value: day == 1
+                        ? 'Le 1er de chaque mois'
+                        : 'Le $day de chaque mois',
+                    icon: Icons.calendar_month_rounded,
+                    onTap: () async {
+                      final picked = await _pickDay(context, day);
+                      if (picked != null) onDay(picked);
+                    },
+                  ),
+                  const SizedBox(height: Gap.md),
+                  Container(
+                    padding: const EdgeInsets.all(Gap.md),
+                    decoration: BoxDecoration(
+                      color: context.c.surface,
+                      borderRadius: BorderRadius.circular(Radii.md),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.info_outline_rounded,
+                            size: 17, color: context.feeColor),
+                        const SizedBox(width: Gap.sm),
+                        Expanded(
+                          child: Text(
+                            fee == null || !fee.isPositive
+                                ? 'Saisissez le montant pour activer le prélèvement.'
+                                : '${MoneyFormat.amount(fee)} seront débités '
+                                    'automatiquement le $day de chaque mois et '
+                                    'enregistrés dans l’historique comme frais. '
+                                    'Premier prélèvement : ${DateFmt.full(first)}. '
+                                    'Si l’application est fermée ce jour-là, '
+                                    'le prélèvement est enregistré à la '
+                                    'prochaine ouverture, daté du bon jour.',
+                            style: context.text.bodySmall,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static Future<int?> _pickDay(BuildContext context, int current) =>
+      showFinSheet<int>(
+        context: context,
+        title: 'Jour du prélèvement',
+        subtitle: 'Les mois plus courts utilisent leur dernier jour.',
+        builder: (ctx) => GridView.builder(
+          padding:
+              const EdgeInsets.fromLTRB(Gap.xl, Gap.lg, Gap.xl, Gap.xxxl),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 7,
+            mainAxisSpacing: Gap.sm,
+            crossAxisSpacing: Gap.sm,
+          ),
+          itemCount: 31,
+          itemBuilder: (_, i) {
+            final d = i + 1;
+            final selected = d == current;
+            return Material(
+              color:
+                  selected ? ctx.c.primary : ctx.c.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(Radii.sm),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(Radii.sm),
+                onTap: () => Navigator.of(ctx).pop(d),
+                child: Center(
+                  child: Text(
+                    '$d',
+                    style: ctx.text.labelLarge?.copyWith(
+                      color: selected ? ctx.c.onPrimary : null,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      );
 }

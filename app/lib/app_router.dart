@@ -2,10 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'core/database/enums.dart';
+import 'features/budgets/budgets_page.dart';
 import 'features/dashboard/dashboard_page.dart';
+import 'features/debts/debts_page.dart';
 import 'features/goals/goals_page.dart';
+import 'features/insights/assistant_page.dart';
 import 'features/persons/person_detail_page.dart';
 import 'features/persons/persons_page.dart';
+import 'features/recurring/recurring_page.dart';
+import 'features/reports/analytics_page.dart';
 import 'features/reports/reports_page.dart';
 import 'features/settings/audit_page.dart';
 import 'features/settings/backup_page.dart';
@@ -19,6 +24,47 @@ import 'features/wallets/wallet_detail_page.dart';
 import 'features/wallets/wallet_form_page.dart';
 import 'features/wallets/wallets_page.dart';
 
+/// Pushed screens arrive with a fade and a short upward glide, and the screen
+/// underneath recedes slightly — depth without the heavy zoom of the
+/// platform default. Hero flights (wallet cards, receipts) ride on top.
+CustomTransitionPage<void> _page(GoRouterState state, Widget child) =>
+    CustomTransitionPage<void>(
+      key: state.pageKey,
+      child: child,
+      transitionDuration: const Duration(milliseconds: 340),
+      reverseTransitionDuration: const Duration(milliseconds: 260),
+      transitionsBuilder: (context, animation, secondary, child) {
+        final inCurve =
+            CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+        final outCurve =
+            CurvedAnimation(parent: secondary, curve: Curves.easeInCubic);
+        return FadeTransition(
+          opacity: Tween<double>(begin: 1, end: 0.92).animate(outCurve),
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 1, end: 0.97).animate(outCurve),
+            child: FadeTransition(
+              opacity: inCurve,
+              child: SlideTransition(
+                position: Tween(
+                  begin: const Offset(0, 0.04),
+                  end: Offset.zero,
+                ).animate(inCurve),
+                child: child,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+GoRoute _route(String path, Widget Function(GoRouterState) build,
+        {List<RouteBase> routes = const []}) =>
+    GoRoute(
+      path: path,
+      pageBuilder: (_, state) => _page(state, build(state)),
+      routes: routes,
+    );
+
 /// Routes.
 ///
 /// The four tabs keep independent navigation stacks (a wallet opened from the
@@ -31,113 +77,69 @@ final appRouter = GoRouter(
     StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => AppShell(navigationShell: shell),
       branches: [
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/dashboard',
-              builder: (_, _) => const DashboardPage(),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/wallets',
-              builder: (_, _) => const WalletsPage(),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/reports',
-              builder: (_, _) => const ReportsPage(),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/profile',
-              builder: (_, _) => const ProfilePage(),
-            ),
-          ],
-        ),
+        StatefulShellBranch(routes: [
+          GoRoute(path: '/dashboard', builder: (_, _) => const DashboardPage()),
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(path: '/wallets', builder: (_, _) => const WalletsPage()),
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(path: '/reports', builder: (_, _) => const ReportsPage()),
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(path: '/profile', builder: (_, _) => const ProfilePage()),
+        ]),
       ],
     ),
 
     // ── Wallets ──────────────────────────────────────────────────────────
-    GoRoute(
-      path: '/wallets/new',
-      builder: (_, _) => const WalletFormPage(),
-    ),
-    GoRoute(
-      path: '/wallets/:id',
-      builder: (_, state) =>
-          WalletDetailPage(walletId: state.pathParameters['id']!),
+    _route('/wallets/new', (_) => const WalletFormPage()),
+    _route(
+      '/wallets/:id',
+      (s) => WalletDetailPage(
+        walletId: s.pathParameters['id']!,
+        heroTag: s.extra is String ? s.extra! as String : null,
+      ),
       routes: [
-        GoRoute(
-          path: 'edit',
-          builder: (_, state) =>
-              WalletFormPage(walletId: state.pathParameters['id']),
-        ),
+        _route('edit', (s) => WalletFormPage(walletId: s.pathParameters['id'])),
       ],
     ),
 
     // ── People ───────────────────────────────────────────────────────────
-    GoRoute(
-      path: '/persons',
-      builder: (_, _) => const PersonsPage(),
-    ),
-    GoRoute(
-      path: '/persons/:id',
-      builder: (_, state) =>
-          PersonDetailPage(personId: state.pathParameters['id']!),
-    ),
+    _route('/persons', (_) => const PersonsPage()),
+    _route('/persons/:id',
+        (s) => PersonDetailPage(personId: s.pathParameters['id']!)),
 
     // ── Transactions ─────────────────────────────────────────────────────
-    GoRoute(
-      path: '/tx/new',
-      builder: (_, state) => TransactionFormPage(
+    _route(
+      '/tx/new',
+      (s) => TransactionFormPage(
         initialType: TxType.parse(
-          state.uri.queryParameters['type'] ?? TxType.expense.name,
-        ),
-        presetWalletId: state.uri.queryParameters['wallet'],
+            s.uri.queryParameters['type'] ?? TxType.expense.name),
+        presetWalletId: s.uri.queryParameters['wallet'],
       ),
     ),
-    GoRoute(
-      path: '/tx/:id',
-      builder: (_, state) =>
-          TransactionDetailPage(transactionId: state.pathParameters['id']!),
-    ),
-    GoRoute(
-      path: '/history',
-      builder: (_, _) => const HistoryPage(),
-    ),
+    _route('/tx/:id',
+        (s) => TransactionDetailPage(transactionId: s.pathParameters['id']!)),
+    _route('/history', (_) => const HistoryPage()),
 
-    // ── Goals ────────────────────────────────────────────────────────────
-    GoRoute(
-      path: '/goals',
-      builder: (_, _) => const GoalsPage(),
-    ),
+    // ── V2: planning ─────────────────────────────────────────────────────
+    _route('/goals', (_) => const GoalsPage()),
+    _route('/budgets', (_) => const BudgetsPage()),
+    _route('/debts',
+        (s) => DebtsPage(openNew: s.uri.queryParameters['new'] == '1')),
+    _route('/recurring',
+        (s) => RecurringPage(openNew: s.uri.queryParameters['new'] == '1')),
+
+    // ── V3: intelligence ─────────────────────────────────────────────────
+    _route('/assistant', (_) => const AssistantPage()),
+    _route('/analytics', (_) => const AnalyticsPage()),
 
     // ── Settings ─────────────────────────────────────────────────────────
-    GoRoute(
-      path: '/settings',
-      builder: (_, _) => const SettingsPage(),
-    ),
-    GoRoute(
-      path: '/security',
-      builder: (_, _) => const SecurityPage(),
-    ),
-    GoRoute(
-      path: '/backup',
-      builder: (_, _) => const BackupPage(),
-    ),
-    GoRoute(
-      path: '/audit',
-      builder: (_, _) => const AuditPage(),
-    ),
+    _route('/settings', (_) => const SettingsPage()),
+    _route('/security', (_) => const SecurityPage()),
+    _route('/backup', (_) => const BackupPage()),
+    _route('/audit', (_) => const AuditPage()),
   ],
   errorBuilder: (context, state) => Scaffold(
     appBar: AppBar(),

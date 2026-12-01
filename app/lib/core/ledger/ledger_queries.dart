@@ -406,7 +406,7 @@ class LedgerQueries {
         .customSelect(
           '''
       SELECT
-        strftime('%Y-%m', t.transaction_date, 'unixepoch') AS ym,
+        strftime('%Y-%m', t.transaction_date, 'unixepoch', 'localtime') AS ym,
         COALESCE(SUM(CASE WHEN e.entry_kind='principal' AND e.entry_type='credit'
                            AND t.transaction_type IN ('income','deposit','receive','refund')
                      THEN e.amount_minor END), 0) AS income,
@@ -477,7 +477,7 @@ class LedgerQueries {
         .customSelect(
           '''
       SELECT
-        date(t.transaction_date, 'unixepoch') AS d,
+        date(t.transaction_date, 'unixepoch', 'localtime') AS d,
         COALESCE(SUM(CASE WHEN e.entry_kind='principal' AND e.entry_type='credit'
                            AND t.transaction_type IN ('income','deposit','receive','refund')
                      THEN e.amount_minor END), 0) AS income,

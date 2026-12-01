@@ -40,18 +40,16 @@ class AppDatabase extends _$AppDatabase {
 
   AppDatabase.forTesting(super.e);
 
-  static QueryExecutor _open() => driftDatabase(
-        name: 'fintrack',
-        native: const DriftNativeOptions(
-          // Enforce referential integrity so a broken write fails loudly
-          // instead of leaving a half-recorded operation (BR-011).
-          databaseDirectory: null,
-        ),
-      );
+  /// Referential integrity is enforced by `PRAGMA foreign_keys = ON` in
+  /// [migration]'s `beforeOpen`, not here.
+  static QueryExecutor _open() => driftDatabase(name: 'fintrack');
 
   /// Section 21.9 of the spec: migrations are planned from v1.
+  ///
+  /// v2 — recurring rules (wallet monthly fees), budget alert memory,
+  ///      link from an operation to the rule that generated it.
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -65,8 +63,22 @@ class AppDatabase extends _$AppDatabase {
           await m.createAll();
         },
         onUpgrade: (m, from, to) async {
-          // Each future schema bump adds its own step here; nothing to do yet.
           debugPrint('FinTrack: migration $from -> $to');
+          // Each step only adds nullable or defaulted columns, so existing
+          // rows stay valid and no data is rewritten.
+          if (from < 2) {
+            await m.addColumn(transactions, transactions.recurringId);
+            await m.addColumn(
+                recurringTransactions, recurringTransactions.source);
+            await m.addColumn(
+                recurringTransactions, recurringTransactions.dayOfMonth);
+            await m.addColumn(
+                recurringTransactions, recurringTransactions.lastRunOn);
+            await m.addColumn(
+                recurringTransactions, recurringTransactions.occurrences);
+            await m.addColumn(budgets, budgets.lastAlertLevel);
+            await m.addColumn(budgets, budgets.lastAlertPeriodStart);
+          }
         },
       );
 

@@ -1,6 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../../core/attachments/attachment_store.dart';
 
 import '../../core/database/database.dart';
 import '../../core/database/enums.dart';
@@ -9,6 +14,7 @@ import '../../core/ledger/views.dart';
 import '../../core/money/money.dart';
 import '../../core/money/money_format.dart';
 import '../../core/providers/app_providers.dart';
+import '../../core/providers/feature_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/amount_text.dart';
 import '../../shared/widgets/form_fields.dart';
@@ -252,6 +258,31 @@ class TransactionDetailPage extends ConsumerWidget {
               ],
             ),
           ),
+
+          // ── Receipts ─────────────────────────────────────────────────
+          _Receipts(transactionId: tx.id),
+
+          if (tx.isAutomatic) ...[
+            const SizedBox(height: Gap.md),
+            FinCard(
+              onTap: () => context.push('/recurring'),
+              child: Row(
+                children: [
+                  IconChip(Icons.event_repeat_rounded,
+                      color: context.feeColor, size: 40, iconSize: 18),
+                  const SizedBox(width: Gap.md),
+                  Expanded(
+                    child: Text(
+                      'Enregistr\u00E9e automatiquement par une op\u00E9ration '
+                      'r\u00E9currente, \u00E0 sa date d\u2019\u00E9ch\u00E9ance.',
+                      style: context.text.bodySmall,
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded),
+                ],
+              ),
+            ),
+          ],
 
           if (tx.row.reversesTransactionId != null) ...[
             const SizedBox(height: Gap.md),
@@ -501,4 +532,127 @@ class _EntryRow extends StatelessWidget {
       ),
     );
   }
+}
+
+
+class _Receipts extends ConsumerWidget {
+  const _Receipts({required this.transactionId});
+  final String transactionId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final items =
+        ref.watch(attachmentsProvider(transactionId)).value ?? const <AttachmentRow>[];
+    final store = AttachmentStore(ref.read(databaseProvider));
+
+    Future<void> add() async {
+      final source = await showModalBottomSheet<ImageSource>(
+        context: context,
+        useSafeArea: true,
+        builder: (ctx) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_camera_rounded),
+                title: const Text('Prendre une photo'),
+                onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_rounded),
+                title: const Text('Choisir dans la galerie'),
+                onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (source == null) return;
+      final f = await store.pick(source);
+      if (f != null) await store.attach(transactionId, [f]);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionHeader(
+          'Justificatifs',
+          subtitle: items.isEmpty ? 'Aucun justificatif joint' : null,
+          actionLabel: 'Ajouter',
+          onAction: add,
+          padding: const EdgeInsets.only(top: Gap.xxl, bottom: Gap.md),
+        ),
+        if (items.isNotEmpty)
+          SizedBox(
+            height: 104,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: items.length,
+              separatorBuilder: (_, _) => const SizedBox(width: Gap.sm),
+              itemBuilder: (_, i) {
+                final a = items[i];
+                return GestureDetector(
+                  onTap: () => _open(context, store, a),
+                  child: Hero(
+                    tag: 'receipt-${a.id}',
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(Radii.md),
+                      child: Image.file(
+                        File(a.filePath),
+                        width: 104,
+                        height: 104,
+                        fit: BoxFit.cover,
+                        cacheWidth: 260,
+                        errorBuilder: (_, _, _) => Container(
+                          width: 104,
+                          height: 104,
+                          color: context.c.surfaceContainerHighest,
+                          child: const Icon(Icons.broken_image_rounded),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+
+  void _open(BuildContext context, AttachmentStore store, AttachmentRow a) =>
+      Navigator.of(context).push(
+        PageRouteBuilder<void>(
+          opaque: false,
+          barrierColor: Colors.black,
+          pageBuilder: (ctx, _, _) => Scaffold(
+            backgroundColor: Colors.black,
+            appBar: AppBar(
+              backgroundColor: Colors.black,
+              foregroundColor: Colors.white,
+              actions: [
+                IconButton(
+                  tooltip: 'Retirer ce justificatif',
+                  onPressed: () async {
+                    Navigator.of(ctx).pop();
+                    await store.remove(a);
+                  },
+                  icon: const Icon(Icons.delete_outline_rounded),
+                ),
+              ],
+            ),
+            body: Center(
+              child: Hero(
+                tag: 'receipt-${a.id}',
+                child: InteractiveViewer(
+                  maxScale: 5,
+                  child: Image.file(File(a.filePath)),
+                ),
+              ),
+            ),
+          ),
+          transitionsBuilder: (_, anim, _, child) =>
+              FadeTransition(opacity: anim, child: child),
+        ),
+      );
 }

@@ -220,15 +220,42 @@ class SettingsPage extends ConsumerWidget {
 }
 
 /// Security settings (§10.1, §10.2).
-class SecurityPage extends ConsumerWidget {
+class SecurityPage extends ConsumerStatefulWidget {
   const SecurityPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SecurityPage> createState() => _SecurityPageState();
+}
+
+class _SecurityPageState extends ConsumerState<SecurityPage>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Coming back from the system fingerprint settings: the user may have
+  /// just enrolled one, so the status is re-read.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.invalidate(biometricStatusProvider);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final settings = ref.watch(settingsValueProvider);
     final notifier = ref.read(settingsProvider.notifier);
     final hasPin = ref.watch(hasPinProvider).value ?? false;
-    final biometrics = ref.watch(biometricsAvailableProvider).value ?? false;
+    final status = ref.watch(biometricStatusProvider).value;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Sécurité')),
@@ -359,11 +386,19 @@ class SecurityPage extends ConsumerWidget {
                               Text('Biométrie',
                                   style: context.text.titleSmall),
                               Text(
-                                !biometrics
-                                    ? 'Non disponible sur cet appareil'
-                                    : !hasPin
-                                        ? 'Configurez d’abord un code PIN'
-                                        : 'Empreinte ou reconnaissance faciale',
+                                !hasPin
+                                    ? 'Configurez d\u2019abord un code PIN'
+                                    : switch (status) {
+                                        BiometricStatus.unsupported =>
+                                          'Aucun capteur compatible sur ce t\u00E9l\u00E9phone',
+                                        BiometricStatus.notEnrolled =>
+                                          'Aucune empreinte enregistr\u00E9e dans Android',
+                                        BiometricStatus.ready =>
+                                          settings.biometricsEnabled
+                                              ? 'Activ\u00E9e \u00E0 l\u2019ouverture'
+                                              : 'Empreinte ou reconnaissance faciale',
+                                        null => 'V\u00E9rification\u2026',
+                                      },
                                 style: context.text.bodySmall,
                               ),
                             ],
@@ -371,8 +406,11 @@ class SecurityPage extends ConsumerWidget {
                         ),
                         Switch(
                           value: settings.biometricsEnabled,
-                          onChanged: biometrics && hasPin
-                              ? notifier.setBiometricsEnabled
+                          // Enabled whenever a PIN exists: tapping it on a
+                          // phone with no fingerprint leads to the system
+                          // enrolment screen instead of doing nothing.
+                          onChanged: hasPin && status != BiometricStatus.unsupported
+                              ? (v) => _toggleBiometrics(v, notifier)
                               : null,
                         ),
                       ],
@@ -426,6 +464,84 @@ class SecurityPage extends ConsumerWidget {
       ),
     );
   }
+
+  Future<void> _toggleBiometrics(
+    bool enable,
+    AppSettingsNotifier notifier,
+  ) async {
+    if (!enable) {
+      await notifier.setBiometricsEnabled(false);
+      return;
+    }
+    final security = ref.read(securityServiceProvider);
+    final status = await security.biometricStatus();
+    if (!mounted) return;
+
+    if (status == BiometricStatus.notEnrolled) {
+      await _askToEnroll(security);
+      return;
+    }
+    if (status == BiometricStatus.unsupported) {
+      _snack('Ce t\u00E9l\u00E9phone n\u2019a pas de capteur biom\u00E9trique compatible.');
+      return;
+    }
+
+    // Ready: prove the sensor works with this user before trusting it to
+    // unlock the app. This is the system fingerprint dialog.
+    final result = await security.authenticateWithBiometrics(
+      reason: 'Posez votre doigt pour activer le d\u00E9verrouillage par empreinte',
+    );
+    if (!mounted) return;
+    switch (result) {
+      case BiometricResult.success:
+        await notifier.setBiometricsEnabled(true);
+        _snack('Empreinte activ\u00E9e : elle d\u00E9verrouillera FinTrack.');
+      case BiometricResult.notEnrolled:
+        await _askToEnroll(security);
+      case BiometricResult.lockedOut:
+        _snack('Trop d\u2019essais. D\u00E9verrouillez le t\u00E9l\u00E9phone avec son code, puis r\u00E9essayez.');
+      case BiometricResult.unavailable:
+        _snack('Le capteur est indisponible pour le moment.');
+      case BiometricResult.cancelled:
+        break;
+    }
+  }
+
+  Future<void> _askToEnroll(SecurityService security) async {
+    final open = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.fingerprint_rounded, size: 36),
+        title: const Text('Aucune empreinte enregistr\u00E9e'),
+        content: const Text(
+          'Ce t\u00E9l\u00E9phone n\u2019a pas encore d\u2019empreinte. Android r\u00E9serve leur '
+          'enregistrement \u00E0 ses propres r\u00E9glages : aucune application ne peut '
+          'le faire elle-m\u00EAme.\n\nAjoutez une empreinte dans les r\u00E9glages, '
+          'puis revenez ici pour l\u2019activer.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Plus tard'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            icon: const Icon(Icons.settings_rounded, size: 18),
+            label: const Text('Ouvrir les r\u00E9glages'),
+          ),
+        ],
+      ),
+    );
+    if (open == true) {
+      final opened = await security.openBiometricEnrollment();
+      if (!opened && mounted) {
+        _snack('Ouvrez R\u00E9glages \u203A S\u00E9curit\u00E9 \u203A Empreintes pour en ajouter une.');
+      }
+    }
+  }
+
+  void _snack(String m) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
   Widget _bullet(BuildContext context, IconData icon, String text,
           {bool last = false}) =>

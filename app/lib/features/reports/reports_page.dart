@@ -13,6 +13,7 @@ import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/amount_text.dart';
 import '../../shared/widgets/form_fields.dart';
 import '../../shared/widgets/surfaces.dart';
+import 'export_sheet.dart';
 
 /// Reports (§8).
 ///
@@ -52,9 +53,14 @@ class ReportsPage extends ConsumerWidget {
                     ref.read(balanceVisibleProvider.notifier).toggle(),
               ),
               IconButton(
-                tooltip: 'Historique complet',
-                onPressed: () => context.push('/history'),
-                icon: const Icon(Icons.receipt_long_outlined),
+                tooltip: 'Exporter (PDF, Excel, CSV)',
+                onPressed: () => showExportSheet(context),
+                icon: const Icon(Icons.ios_share_rounded),
+              ),
+              IconButton(
+                tooltip: 'Analyses avancées',
+                onPressed: () => context.push('/analytics'),
+                icon: const Icon(Icons.query_stats_rounded),
               ),
               const SizedBox(width: Gap.xs),
             ],

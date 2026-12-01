@@ -162,6 +162,9 @@ class TransactionTile extends StatelessWidget {
         TxType.transfer => (context.transferColor, Icons.swap_horiz_rounded),
         TxType.adjustment => (context.feeColor, Icons.tune_rounded),
         TxType.reversal => (context.c.onSurfaceVariant, Icons.undo_rounded),
+        TxType.fee => (context.feeColor, Icons.bolt_rounded),
+        TxType.debtOut => (context.c.secondary, Icons.north_east_rounded),
+        TxType.debtIn => (context.c.secondary, Icons.south_west_rounded),
       };
 }
 

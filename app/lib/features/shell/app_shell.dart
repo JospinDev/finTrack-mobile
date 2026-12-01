@@ -143,7 +143,11 @@ class _AddButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: Gap.sm),
+        // heightFactor: 1 makes Center shrink-wrap vertically. Without it,
+        // Center fills the loose height the Scaffold gives its bottom bar —
+        // the whole screen — and the nav bar swallows the page body.
         child: Center(
+          heightFactor: 1,
           child: GestureDetector(
             onTap: onTap,
             child: Container(

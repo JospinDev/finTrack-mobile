@@ -55,8 +55,9 @@ class _LockScreenState extends ConsumerState<LockScreen>
 
     final service = ref.read(securityServiceProvider);
     if (!await service.biometricsAvailable()) return;
-    if (await service.authenticateWithBiometrics()) {
-      if (mounted) ref.read(lockProvider.notifier).unlock();
+    final result = await service.authenticateWithBiometrics();
+    if (result == BiometricResult.success && mounted) {
+      ref.read(lockProvider.notifier).unlock();
     }
   }
 

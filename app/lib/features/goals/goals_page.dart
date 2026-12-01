@@ -100,6 +100,10 @@ class _GoalCard extends ConsumerWidget {
     final accent = goal.palette.end;
     final reached = goal.status == GoalStatus.reached;
     final days = goal.daysLeft;
+    // Masked amounts stay masked here too: target + percentage would
+    // otherwise reveal exactly how much has been saved.
+    String m(Money v) =>
+        hidden ? MoneyFormat.hidden(v.currencyCode) : MoneyFormat.amount(v);
 
     return FinCard(
       onTap: () => _showGoalActions(context, ref, goal),
@@ -138,7 +142,7 @@ class _GoalCard extends ConsumerWidget {
             color: accent,
           ),
           Text(
-            'Objectif : ${MoneyFormat.amount(goal.target)}',
+            'Objectif : ${m(goal.target)}',
             style: context.text.bodySmall,
           ),
           const SizedBox(height: Gap.md),
@@ -153,11 +157,16 @@ class _GoalCard extends ConsumerWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: Gap.md),
               if (!reached)
-                Text(
-                  '${MoneyFormat.amount(goal.remaining)} restants',
-                  style: context.text.bodySmall,
+                Expanded(
+                  child: Text(
+                    '${m(goal.remaining)} restants',
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.text.bodySmall,
+                  ),
                 ),
             ],
           ),
@@ -178,11 +187,11 @@ class _GoalCard extends ConsumerWidget {
                   Expanded(
                     child: Text(
                       days != null && days > 0
-                          ? 'Épargnez ${MoneyFormat.amount(goal.monthlyEffort!)} '
+                          ? 'Épargnez ${m(goal.monthlyEffort!)} '
                               'par mois pour atteindre cet objectif avant le '
                               '${DateFmt.full(goal.row.deadline!)} ($days jours).'
                           : 'L’échéance est dépassée : il reste '
-                              '${MoneyFormat.amount(goal.remaining)} à réunir.',
+                              '${m(goal.remaining)} à réunir.',
                       style: context.text.bodySmall,
                     ),
                   ),

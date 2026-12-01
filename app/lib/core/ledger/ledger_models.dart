@@ -18,6 +18,7 @@ sealed class TxDraft {
     this.useOfFunds,
     this.goalId,
     this.debtId,
+    this.recurringId,
   });
 
   final DateTime date;
@@ -30,6 +31,9 @@ sealed class TxDraft {
   final String? useOfFunds;
   final String? goalId;
   final String? debtId;
+
+  /// The recurring rule that produced this operation, if any.
+  final String? recurringId;
 
   TxType get type;
 }
@@ -54,6 +58,7 @@ class OutflowDraft extends TxDraft {
     super.useOfFunds,
     super.goalId,
     super.debtId,
+    super.recurringId,
   });
 
   final String walletId;
@@ -86,6 +91,7 @@ class InflowDraft extends TxDraft {
     super.useOfFunds,
     super.goalId,
     super.debtId,
+    super.recurringId,
   });
 
   final String walletId;
@@ -118,6 +124,7 @@ class TransferDraft extends TxDraft {
     super.location,
     super.reason,
     super.goalId,
+    super.recurringId,
   });
 
   final String fromWalletId;
@@ -157,6 +164,28 @@ class AdjustmentDraft extends TxDraft {
 
   @override
   TxType get type => TxType.adjustment;
+}
+
+/// A fee with no principal amount: monthly account maintenance, card fee,
+/// SMS alert subscription… The whole amount is a fee entry, so it lands in
+/// the "Frais" totals and never in "Dépenses" (BR-007).
+class FeeDraft extends TxDraft {
+  const FeeDraft({
+    required this.walletId,
+    required this.amount,
+    required super.date,
+    super.description,
+    super.categoryId,
+    super.notes,
+    super.counterparty,
+    super.recurringId,
+  });
+
+  final String walletId;
+  final Money amount;
+
+  @override
+  TxType get type => TxType.fee;
 }
 
 /// Result of a successful post.

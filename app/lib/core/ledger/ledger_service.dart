@@ -24,7 +24,41 @@ class LedgerService {
         InflowDraft d => _postInflow(d),
         TransferDraft d => _postTransfer(d),
         AdjustmentDraft d => _postAdjustment(d),
+        FeeDraft d => _postFee(d),
       };
+
+  Future<PostedTx> _postFee(FeeDraft d) async {
+    _requirePositive(d.amount, 'Le montant des frais doit être supérieur à zéro.');
+
+    return db.transaction(() async {
+      final wallet = await _wallet(d.walletId);
+      _requireCurrency(wallet, d.amount, 'montant des frais');
+
+      final txId = Ids.newId();
+      final ref = await _uniqueReference(d.date);
+      await _insertTransaction(id: txId, reference: ref, draft: d);
+
+      await _insertEntry(
+        transactionId: txId,
+        walletId: wallet.id,
+        type: EntryType.debit,
+        kind: EntryKind.fee,
+        amount: d.amount,
+        position: 0,
+        memo: d.description,
+      );
+
+      await _refreshCachedBalance(wallet.id);
+      await db.logAudit(
+        entity: 'transaction',
+        entityId: txId,
+        action: 'post',
+        newValue: 'fee ${d.amount.minor} ${d.amount.currencyCode}'
+            '${d.recurringId == null ? '' : ' (automatique)'}',
+      );
+      return PostedTx(id: txId, reference: ref, type: TxType.fee);
+    });
+  }
 
   Future<PostedTx> _postOutflow(OutflowDraft d) async {
     _requirePositive(d.amount, 'Le montant doit être supérieur à zéro.');
@@ -521,6 +555,7 @@ class LedgerService {
             useOfFunds: Value(draft.useOfFunds),
             goalId: Value(draft.goalId),
             debtId: Value(draft.debtId),
+            recurringId: Value(draft.recurringId),
             createdAt: Value(now),
             updatedAt: Value(now),
           ),

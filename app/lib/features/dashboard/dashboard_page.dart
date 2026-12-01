@@ -6,10 +6,14 @@ import '../../core/database/enums.dart';
 import '../../core/ledger/views.dart';
 import '../../core/money/money.dart';
 import '../../core/money/money_format.dart';
+import '../../core/budgets/budget_service.dart';
+import '../../core/insights/insights_engine.dart';
 import '../../core/providers/app_providers.dart';
+import '../../core/providers/feature_providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/amount_text.dart';
+import '../../shared/widgets/motion.dart';
 import '../../shared/widgets/surfaces.dart';
 import '../../shared/widgets/transaction_tile.dart';
 import '../../shared/widgets/wallet_card.dart';
@@ -33,6 +37,10 @@ class DashboardPage extends ConsumerWidget {
     final previous = ref.watch(lastMonthStatsProvider).value;
     final goals = ref.watch(goalsProvider).value ?? const <GoalView>[];
     final recent = ref.watch(recentTransactionsProvider).value ?? const <TxView>[];
+    final budgets = ref.watch(budgetsProvider).value ?? const <BudgetView>[];
+    final insights = ref.watch(insightsProvider).value ?? const <Insight>[];
+    final alerting = budgets.where((b) => b.alertLevel > 0).toList()
+      ..sort((a, b) => b.ratio.compareTo(a.ratio));
 
     return Scaffold(
       body: RefreshIndicator(
@@ -87,6 +95,35 @@ class DashboardPage extends ConsumerWidget {
                 ),
               ),
             ),
+
+            // ── Budget alerts ──────────────────────────────────────────
+            if (alerting.isNotEmpty)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.lg, Gap.xl, 0),
+                sliver: SliverList.separated(
+                  itemCount: alerting.length.clamp(0, 2),
+                  separatorBuilder: (_, _) => const SizedBox(height: Gap.sm),
+                  itemBuilder: (_, i) => StaggeredFadeIn(
+                    index: i,
+                    child: _BudgetAlertCard(view: alerting[i], hidden: hidden),
+                  ),
+                ),
+              ),
+
+            // ── Assistant ──────────────────────────────────────────────
+            if (insights.isNotEmpty) ...[
+              SliverToBoxAdapter(
+                child: SectionHeader(
+                  'Assistant',
+                  subtitle: '${insights.length} constat${insights.length > 1 ? 's' : ''} sur vos finances',
+                  actionLabel: 'Tout voir',
+                  onAction: () => context.push('/assistant'),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: _InsightStrip(insights: insights.take(4).toList()),
+              ),
+            ],
 
             // ── Wallets ────────────────────────────────────────────────
             SliverToBoxAdapter(
@@ -268,14 +305,21 @@ class _NetWorthCard extends StatelessWidget {
               Icon(Icons.wallet_rounded,
                   size: 14, color: Colors.white.withValues(alpha: 0.7)),
               const SizedBox(width: Gap.xs),
-              Text(
-                '$walletCount portefeuille${walletCount > 1 ? 's' : ''}'
-                '${multi ? ' · ${totals.currencyCount} devises' : ''}',
-                style: context.text.bodySmall?.copyWith(
-                  color: Colors.white.withValues(alpha: 0.7),
+              // Takes whatever width is left and ellipsizes, so a long
+              // "12 portefeuilles · 3 devises" or a large system font can
+              // never push the row off the card.
+              Expanded(
+                child: Text(
+                  '$walletCount portefeuille${walletCount > 1 ? 's' : ''}'
+                  '${multi ? ' · ${totals.currencyCount} devises' : ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.text.bodySmall?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.7),
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: Gap.md),
               Icon(
                 hidden ? Icons.visibility_rounded : Icons.visibility_off_rounded,
                 size: 16,
@@ -283,7 +327,7 @@ class _NetWorthCard extends StatelessWidget {
               ),
               const SizedBox(width: Gap.xs),
               Text(
-                hidden ? 'Appuyer pour afficher' : 'Appuyer pour masquer',
+                hidden ? 'Afficher' : 'Masquer',
                 style: context.text.labelSmall?.copyWith(
                   color: Colors.white.withValues(alpha: 0.7),
                 ),
@@ -390,13 +434,15 @@ class _HeroStat extends StatelessWidget {
                     : const Color(0xFFFECDD3),
               ),
               const SizedBox(width: 3),
-              AmountText(
-                value,
-                hidden: hidden,
-                compact: true,
-                withCode: true,
-                style: context.text.titleSmall,
-                color: Colors.white,
+              Flexible(
+                child: AmountText(
+                  value,
+                  hidden: hidden,
+                  compact: true,
+                  withCode: true,
+                  style: context.text.titleSmall,
+                  color: Colors.white,
+                ),
               ),
             ],
           ),
@@ -556,33 +602,244 @@ class _StatTile extends StatelessWidget {
   }
 }
 
-class _WalletCarousel extends StatelessWidget {
+/// Wallet carousel: one card in focus, its neighbours peeking in, scaled down
+/// and dimmed — a deck you flip through rather than a strip you scroll.
+class _WalletCarousel extends StatefulWidget {
   const _WalletCarousel({required this.wallets, required this.hidden});
 
   final List<WalletView> wallets;
   final bool hidden;
 
   @override
-  Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final cardWidth = (width * 0.78).clamp(240.0, 340.0);
+  State<_WalletCarousel> createState() => _WalletCarouselState();
+}
 
-    return SizedBox(
-      height: 232,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: Gap.xl),
-        itemCount: wallets.length,
-        separatorBuilder: (_, _) => const SizedBox(width: Gap.md),
-        itemBuilder: (_, i) => StaggeredFadeIn(
-          index: i,
-          child: WalletCard(
-            wallet: wallets[i],
-            hidden: hidden,
-            width: cardWidth,
-            onTap: () => context.push('/wallets/${wallets[i].id}'),
+class _WalletCarouselState extends State<_WalletCarousel> {
+  late final PageController _pages = PageController(viewportFraction: 0.84);
+  double _page = 0;
+
+  static const _height = 214.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _pages.addListener(() => setState(() => _page = _pages.page ?? 0));
+  }
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final wallets = widget.wallets;
+    return Column(
+      children: [
+        SizedBox(
+          // Room for the scale-up and the card's own shadow.
+          height: _height + 24,
+          child: PageView.builder(
+            controller: _pages,
+            itemCount: wallets.length,
+            padEnds: wallets.length == 1,
+            itemBuilder: (context, i) {
+              final distance = (_page - i).abs().clamp(0.0, 1.0);
+              final scale = 1 - distance * 0.08;
+              return Opacity(
+                opacity: 1 - distance * 0.35,
+                child: Transform.scale(
+                  scale: scale,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 4, 6, 20),
+                    child: WalletCard(
+                      wallet: wallets[i],
+                      hidden: widget.hidden,
+                      height: _height,
+                      heroTag: WalletCard.heroTagFor('dash', wallets[i].id),
+                      onTap: () => context.push(
+                        '/wallets/${wallets[i].id}',
+                        extra: WalletCard.heroTagFor('dash', wallets[i].id),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         ),
+        if (wallets.length > 1)
+          PageDots(count: wallets.length, page: _page),
+      ],
+    );
+  }
+}
+
+/// A budget that crossed a threshold, shown until the period ends.
+class _BudgetAlertCard extends StatelessWidget {
+  const _BudgetAlertCard({required this.view, required this.hidden});
+
+  final BudgetView view;
+  final bool hidden;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (view.alertLevel) {
+      3 => context.expenseColor,
+      2 => context.feeColor,
+      _ => context.c.secondary,
+    };
+    return FinCard(
+      onTap: () => context.push('/budgets'),
+      color: color.withValues(alpha: context.isDark ? 0.12 : 0.07),
+      padding: const EdgeInsets.all(Gap.md),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 44,
+            height: 44,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: view.ratio.clamp(0.0, 1.0)),
+                  duration: const Duration(milliseconds: 800),
+                  curve: Curves.easeOutCubic,
+                  builder: (_, v, _) => CircularProgressIndicator(
+                    value: v,
+                    strokeWidth: 4.5,
+                    strokeCap: StrokeCap.round,
+                    backgroundColor: color.withValues(alpha: 0.18),
+                    valueColor: AlwaysStoppedAnimation(color),
+                  ),
+                ),
+                Text(
+                  MoneyFormat.percent(view.ratio),
+                  style: context.text.labelSmall?.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 10,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: Gap.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  view.alertLevel == 3
+                      ? '« ${view.row.name} » dépassé'
+                      : '« ${view.row.name} » à ${MoneyFormat.percent(view.ratio)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.text.titleSmall,
+                ),
+                Text(
+                  view.remaining.isNegative
+                      ? '${hidden ? MoneyFormat.masked : MoneyFormat.amount(view.remaining.abs)} au-delà de la limite'
+                      : '${hidden ? MoneyFormat.masked : MoneyFormat.amount(view.remaining)} restants · ${view.daysLeft} j',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.text.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_right_rounded, color: context.c.onSurfaceVariant),
+        ],
+      ),
+    );
+  }
+}
+
+/// Horizontal strip of the assistant's top observations.
+class _InsightStrip extends StatelessWidget {
+  const _InsightStrip({required this.insights});
+  final List<Insight> insights;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 132,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: Gap.xl),
+          itemCount: insights.length,
+          separatorBuilder: (_, _) => const SizedBox(width: Gap.md),
+          itemBuilder: (_, i) => StaggeredFadeIn(
+            index: i,
+            child: SizedBox(width: 264, child: InsightCard(insights[i], dense: true)),
+          ),
+        ),
+      );
+}
+
+/// One assistant observation. Shared by the dashboard strip and the
+/// assistant screen so both read the same.
+class InsightCard extends StatelessWidget {
+  const InsightCard(this.insight, {super.key, this.dense = false});
+
+  final Insight insight;
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (insight.tone) {
+      InsightTone.critical => context.expenseColor,
+      InsightTone.warning => context.feeColor,
+      InsightTone.positive => context.incomeColor,
+      InsightTone.info => context.c.secondary,
+    };
+    return FinCard(
+      onTap: insight.route == null ? null : () => context.push(insight.route!),
+      padding: const EdgeInsets.all(Gap.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              IconChip(insight.icon, color: color, size: 34, iconSize: 17),
+              const SizedBox(width: Gap.sm),
+              Expanded(
+                child: Text(
+                  insight.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.text.titleSmall?.copyWith(height: 1.25),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Gap.sm),
+          if (dense)
+            Expanded(
+              child: Text(
+                insight.body,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: context.text.bodySmall,
+              ),
+            )
+          else ...[
+            Text(insight.body, style: context.text.bodySmall),
+            if (insight.actionLabel != null && insight.route != null) ...[
+              const SizedBox(height: Gap.sm),
+              Row(
+                children: [
+                  Text(
+                    insight.actionLabel!,
+                    style: context.text.labelLarge?.copyWith(color: color),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(Icons.arrow_forward_rounded, size: 15, color: color),
+                ],
+              ),
+            ],
+          ],
+        ],
       ),
     );
   }
@@ -680,7 +937,7 @@ class _GoalStrip extends StatelessWidget {
                       color: g.palette.end,
                     ),
                     Text(
-                      'sur ${MoneyFormat.compact(g.target, withCode: true)}',
+                      'sur ${hidden ? MoneyFormat.hidden(g.target.currencyCode) : MoneyFormat.compact(g.target, withCode: true)}',
                       style: context.text.bodySmall,
                     ),
                     const SizedBox(height: Gap.sm),

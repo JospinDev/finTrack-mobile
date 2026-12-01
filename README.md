@@ -3,111 +3,155 @@
 Application mobile de gestion financière personnelle, **offline first**, conforme au
 cahier des charges `chatgpt-exports/cahier-des-charges-financier-6b0d3489/`.
 
-Décisions produit retenues (§23, options recommandées) : nom **FinTrack** · Drive
-manuel + automatique · propriétaires multiples · multi-devises · PIN + biométrie ·
-périmètre **V1 complète**.
+Décisions produit (§23, options recommandées) : nom **FinTrack** · Drive manuel +
+automatique · propriétaires multiples · multi-devises · PIN + biométrie.
+Les trois versions du §19 (V1 essentielle, V2 avancée, V3 premium) sont implémentées.
 
 ## Démarrer
 
 ```bash
 cd app
 flutter pub get
-dart run build_runner build      # régénère database.g.dart après toute modif du schéma
+dart run build_runner build      # après toute modification du schéma Drift
 flutter run                      # ou : flutter build apk --release
-flutter test                     # 26 tests du moteur financier
+flutter test                     # 55 tests
 ```
 
-Flutter 3.47 / Dart 3.13 · `minSdk 23` (exigé par Keystore, biométrie et sqlite3).
+Flutter 3.47 / Dart 3.13 · Android `minSdk 23` · package `dev.jospindev.fintrack`.
 
 ## Architecture
 
 ```
 lib/
 ├── core/
-│   ├── database/      schéma Drift complet (20 tables du §13) + enums métier
+│   ├── database/      schéma Drift (20 tables du §13), migrations v1 → v2
 │   ├── ledger/        moteur financier : drafts, double écriture, requêtes réactives
-│   ├── money/         type Money en unités mineures entières, devises, formatage
-│   ├── backup/        archive chiffrée AES-256 + vérification d'intégrité
-│   ├── security/      PIN salé/étiré, biométrie, verrouillage par inactivité
-│   ├── providers/     graphe Riverpod (streams Drift → UI)
-│   └── theme/         design system (couleurs, typographie, rayons, espacements)
-├── features/          dashboard, wallets, persons, transactions, goals, reports, settings
-├── shared/widgets/    primitives UI réutilisées partout
-├── app_router.dart    go_router, 4 onglets à piles indépendantes
-└── main.dart          amorçage, locale fr, verrou applicatif
+│   ├── money/         Money en unités mineures entières, devises, formatage
+│   ├── recurring/     opérations récurrentes et frais bancaires mensuels
+│   ├── budgets/       budgets et alertes 70 / 90 / 100 %
+│   ├── debts/         dettes et créances
+│   ├── insights/      assistant financier (règles locales)
+│   ├── analytics/     patrimoine sur 12 mois, jours de dépense, coût des frais
+│   ├── export/        PDF, Excel, CSV
+│   ├── attachments/   justificatifs photo
+│   ├── backup/        archive chiffrée + transport Google Drive
+│   ├── security/      PIN, biométrie, verrouillage par inactivité
+│   └── providers/     graphe Riverpod
+├── features/          un dossier par écran
+├── shared/widgets/    primitives UI et animations
+├── app_router.dart    go_router, transitions de page
+└── main.dart          amorçage, verrou, tâches de fond
 ```
 
-### Le point central : le moteur financier
+### Le moteur financier
 
-Tout changement d'état financier passe par `LedgerService`. Rien d'autre n'écrit
-dans `transactions`, `transaction_entries` ou le solde caché d'un portefeuille.
+Tout changement d'état financier passe par `LedgerService`.
 
-* **Montants entiers.** `Money` encapsule des unités mineures (`int`) + une devise.
-  Additionner deux devises différentes lève une exception au lieu de produire un
-  total faux. Aucun `double` ne touche un solde.
-* **Double écriture.** Une opération logique produit N mouvements débit/crédit
-  écrits dans une seule transaction SQL : soit tout est enregistré, soit rien.
+* **Montants entiers.** `Money` = unités mineures (`int`) + devise. Additionner deux
+  devises lève une exception au lieu de produire un faux total.
+* **Double écriture atomique.** Une opération = N mouvements débit/crédit dans une
+  seule transaction SQL.
 * **Frais séparés.** Un frais est une écriture distincte (`entry_kind = 'fee'`),
-  jamais fondue dans le principal. Les rapports distinguent donc ce qui a été
-  dépensé de ce que les opérations ont coûté.
-* **Solde dérivé.** `solde = solde initial + crédits − débits` sur les seules
-  écritures `posted`. La colonne `cached_balance_minor` n'est qu'un cache,
-  recalculable à tout moment (`recomputeAllBalances`).
-* **Rien ne disparaît.** Une opération validée est *annulée* (statut `voided`,
-  motif obligatoire) ou *contre-passée* (écriture inverse, les deux restent
-  visibles). Jamais supprimée.
+  jamais fondue dans le principal.
+* **Solde dérivé.** `solde = initial + crédits − débits` sur les écritures validées ;
+  la colonne de solde n'est qu'un cache recalculable.
+* **Rien ne disparaît.** Une opération validée est annulée (motif obligatoire) ou
+  contre-passée, jamais supprimée.
+* **Dettes et transferts** déplacent l'argent sans compter en revenu ni en dépense.
 
-Exemple du cahier, vérifié par test : retirer 100 000 BIF avec 2 000 BIF de frais
-débite **102 000 BIF**, et les rapports affichent 100 000 en dépense + 2 000 en
-frais, séparément.
+Vérifié par test : retirer 100 000 BIF avec 2 000 de frais débite 102 000, et les
+rapports montrent 100 000 de dépense et 2 000 de frais, séparément.
+
+## Frais bancaires mensuels
+
+Sur un portefeuille de type banque, carte ou épargne, la section **Frais mensuels**
+permet d'indiquer un montant et un jour (le 1er par défaut). Le moteur récurrent
+prélève ce montant chaque mois et l'enregistre dans l'historique **comme frais**,
+daté du bon jour.
+
+Android ne garde pas une application active en permanence : rien ne peut s'exécuter
+« à minuit le 1er ». Le prélèvement est donc fait **à la prochaine ouverture** de
+l'application (ou à son retour au premier plan), daté du 1er. Si l'application n'a
+pas été ouverte pendant trois mois, les trois mois sont rattrapés, un prélèvement
+chacun. Garanties testées : jamais deux fois le même mois, même avec deux
+exécutions simultanées ; un nouveau montant ne s'applique qu'aux mois suivants ;
+un portefeuille archivé n'est plus prélevé ; le 31 devient le 30 ou le 28 les mois
+courts, puis revient au 31.
+
+## Google Drive
+
+L'application utilise le client OAuth **Android** du projet Google Cloud (package
+`dev.jospindev.fintrack` + SHA-1 de la clé de signature). Aucun identifiant n'est
+placé dans le code : Google reconnaît l'application par sa signature. Seule la
+permission `drive.appdata` est demandée — un dossier caché propre à l'application,
+sans accès aux fichiers de l'utilisateur.
+
+Pour que la connexion fonctionne, dans la console Google Cloud :
+
+1. **API Google Drive** activée.
+2. **Client OAuth Android** avec le package `dev.jospindev.fintrack` et le SHA-1 de
+   la clé qui signe l'APK. Il en faut un par clé : celui du keystore de debug
+   (`78:F0:FF:25:23:48:1B:46:F8:18:99:B3:82:B2:A3:B9:3A:DE:B9:97` sur ce poste) et
+   celui du keystore de release.
+3. **Écran de consentement** : tant qu'il est en mode « Test », ajouter l'adresse
+   Gmail utilisée comme *utilisateur test*.
+
+Le `GOOGLE_DRIVE_ID_CLIENT_AUTH` du fichier `.env` n'est lu par rien : un client
+Android ne s'utilise pas par son identifiant. Il ne servirait que si un client Web
+était ajouté plus tard.
+
+### Mot de passe de sauvegarde
+
+Les archives sont chiffrées en AES-256 avec une clé **dérivée d'un mot de passe**
+(PBKDF2-HMAC-SHA256, 120 000 itérations, sel aléatoire dans l'en-tête). Sur le
+téléphone, la clé dérivée est mémorisée dans le coffre sécurisé : les sauvegardes
+automatiques ne demandent rien. Sur un nouveau téléphone, il suffit de saisir le
+mot de passe pour restaurer.
+
+Une restauration : vérifie l'empreinte SHA-256 et refuse toute archive corrompue,
+d'un mauvais mot de passe ou d'une version de schéma plus récente ; exige une
+confirmation ; crée une copie de sécurité de l'état actuel ; conserve les réglages
+propres au téléphone (PIN, empreinte, liaison Drive) ; recalcule les soldes depuis
+les écritures.
 
 ## Couverture du cahier des charges
 
-| Module | État |
+| Module | Contenu |
 |---|---|
-| 1. Tableau de bord | ✅ patrimoine multi-devises, masquage par défaut, revenus/dépenses/frais du mois avec delta M-1, carrousel de cartes, objectifs, activité récente |
-| 2. Cartes et portefeuilles | ✅ création/édition, propriétaire, type, devise, solde initial, dégradés, icônes, numéro associé masqué, recherche multi-critères, groupement par propriétaire, archivage |
-| 3. Transactions | ✅ dépense, revenu, transfert, retrait, dépôt, réception, remboursement, transfert externe, correction, contre-passation — avec frais, calcul de débit total en direct, taux daté pour les transferts inter-devises |
-| 4. Personnes | ✅ fiches, relation, couleur, totaux par devise, portefeuilles et opérations associés, séparation stricte du patrimoine |
-| 5. Objectifs d'épargne | ✅ cible, échéance, priorité, suivi manuel ou adossé à un portefeuille, calculateur d'effort mensuel |
-| 6. Catégories | ✅ 20 catégories système (13 dépenses, 7 revenus) avec icône et couleur |
-| 7. Statistiques et rapports | ✅ donut par catégorie, tendance 6 mois (dépenses + frais empilés), comparaison mensuelle, répartition par portefeuille, jauge de taux d'épargne |
-| 8. Hors ligne | ✅ SQLite local, aucune dépendance réseau pour quoi que ce soit d'opérationnel |
-| 9. Sécurité | ✅ PIN (SHA-256 salé, 20 000 itérations, coffre système), biométrie, verrouillage par inactivité, masquage en arrière-plan, journal d'audit consultable |
+| Tableau de bord | patrimoine multi-devises animé, masquage par défaut, revenus / dépenses / frais avec delta M-1, alertes de budget, aperçu de l'assistant, carrousel de cartes |
+| Portefeuilles | création, propriétaire, type, devise, solde initial, frais mensuels, dégradés, icônes, numéro masqué, recherche, groupement par propriétaire, rapprochement, archivage |
+| Transactions | dépense, revenu, transfert, retrait, dépôt, réception, remboursement, transfert externe, frais, correction, contre-passation ; frais séparés ; débit total en direct ; taux daté inter-devises ; justificatifs photo |
+| Personnes | fiches, totaux par devise, séparation stricte du patrimoine |
+| Objectifs | cible, échéance, priorité, suivi manuel ou adossé à un portefeuille, effort mensuel calculé |
+| Budgets (V2) | global (frais inclus) ou par catégories ; hebdo / mensuel / annuel ; alertes 70 / 90 / 100 % une fois par période ; reste par jour ; projection de fin de période |
+| Dettes (V2) | prêts et emprunts, échéances, remboursements partiels, mouvement de portefeuille facultatif, retard signalé |
+| Récurrentes (V2) | automatiques ou sur confirmation ; quotidien à annuel ; pause, saut, rattrapage |
+| Justificatifs (V2) | photo ou galerie, stockage privé, visionneuse plein écran |
+| Rapports | donut par catégorie, tendance 6 mois, comparaison mensuelle, répartition par portefeuille, export PDF / Excel / CSV |
+| Assistant (V3) | taux d'épargne, frais excessifs, hausse d'une catégorie, dépense inhabituelle, budget à risque, objectif hors de portée, dette en retard, argent dormant, projection de fin de mois, jour de dépense dominant |
+| Analyses (V3) | patrimoine sur 12 mois, dépenses par jour de semaine, coût réel des frais par portefeuille, principaux bénéficiaires |
+| Hors ligne | tout fonctionne sans réseau ; seul Drive en a besoin |
+| Sécurité | PIN salé et étiré, empreinte, verrouillage par inactivité, masquage en arrière-plan, journal d'audit |
 
-### Sauvegarde — partiellement livrée
+## Limites connues
 
-L'archive chiffrée est **complète et fonctionnelle** : export de toutes les tables,
-chiffrement AES-256-CBC avec clé en coffre système, en-tête en clair portant
-l'empreinte SHA-256, refus de restauration si l'empreinte ne correspond pas,
-copie de sécurité automatique avant tout remplacement, confirmation explicite
-exigée, recalcul des soldes après restauration, historique des versions.
-
-**Ce qui manque :** l'envoi automatique dans `appDataFolder` de Google Drive. Il
-exige des identifiants OAuth créés dans la console Google Cloud et liés à
-l'empreinte de signature de l'APK — des éléments propres à votre compte, que le
-code ne peut pas inventer. En attendant, l'écran Sauvegarde expose « Partager »,
-qui envoie le fichier déjà chiffré vers Drive ou ailleurs via le système.
-
-Pour l'activer : créer le projet Google Cloud, activer l'API Drive, générer un
-client OAuth Android avec le SHA-1 de votre keystore, ajouter `google_sign_in` et
-`googleapis`, puis brancher l'upload dans `BackupService.createBackup`.
-
-### Reste à faire (V2/V3 du §19)
-
-Budgets avec alertes 70/90/100 %, dettes et créances, justificatifs photo,
-dépenses récurrentes, export PDF/Excel/CSV, assistant financier, traductions
-Kirundi/English/Kiswahili (les chaînes sont actuellement en français en dur, à
-extraire vers des fichiers ARB).
-
-Les tables `budgets`, `budget_categories`, `debts`, `debt_payments`,
-`attachments` et `recurring_transactions` existent déjà dans le schéma : seules
-leurs interfaces restent à écrire.
+* **Langues.** Les textes sont en français dans le code. Le Kirundi, l'anglais et le
+  Kiswahili demandés au §16 nécessitent d'extraire les chaînes vers des fichiers ARB.
+* **Alertes de budget.** Elles s'affichent dans l'application (au moment de la
+  dépense et sur le tableau de bord), pas en notification système.
+* **Justificatifs et sauvegarde.** Les photos restent sur le téléphone : l'archive
+  contient les données, pas les images.
+* **Empreinte digitale.** Une application Android ne peut pas enregistrer une
+  empreinte elle-même. FinTrack ouvre l'écran d'enregistrement du système, puis
+  demande l'empreinte pour activer le déverrouillage.
 
 ## Tests
 
-`app/test/ledger_test.dart` transpose en tests exécutables le tableau de
-validation du §17 : retrait avec frais, cohérence débit/crédit d'un transfert,
-refus des devises incompatibles, atomicité en cas d'échec, annulation,
-contre-passation, réparation d'un cache corrompu, unicité des références,
-rapprochement de solde, séparation des patrimoines.
+| Fichier | Couvre |
+|---|---|
+| `ledger_test.dart` | tableau de validation du §17 : frais, transferts, devises, atomicité, annulation, contre-passation, cache, rapprochement |
+| `recurring_test.dart` | frais mensuels : premier prélèvement, rattrapage, jamais deux fois, exécutions concurrentes, archivage, jour 31 |
+| `v2_features_test.dart` | budgets et alertes, dettes, frais sans principal |
+| `backup_test.dart` | mot de passe, restauration sur un autre téléphone, archive corrompue, confirmation, schéma futur, réglages préservés |
+| `migration_test.dart` | une vraie base v1 sur disque rouverte en v2 : colonnes ajoutées, données intactes, fonctions v2 opérationnelles |
+| `app_layout_test.dart` | l'app complète sur un écran de Galaxy A13, avec des données réalistes : les 20 écrans en mode masqué et révélé, plus la feuille « + », sans débordement ni plantage |

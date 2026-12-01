@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
@@ -93,46 +94,87 @@ class SecurityService {
 
   // ───────────────────────────── Biometrics ───────────────────────────────
 
-  Future<bool> biometricsAvailable() async {
+  static const _system = MethodChannel('fintrack/system');
+
+  /// Separates the three situations the UI must explain differently:
+  /// no sensor at all, a sensor with nothing enrolled, or ready to use.
+  Future<BiometricStatus> biometricStatus() async {
     try {
-      if (!await _auth.isDeviceSupported()) return false;
-      if (!await _auth.canCheckBiometrics) return false;
-      return (await _auth.getAvailableBiometrics()).isNotEmpty;
+      if (!await _auth.isDeviceSupported()) return BiometricStatus.unsupported;
+      if (!await _auth.canCheckBiometrics) return BiometricStatus.unsupported;
+      final enrolled = await _auth.getAvailableBiometrics();
+      return enrolled.isEmpty
+          ? BiometricStatus.notEnrolled
+          : BiometricStatus.ready;
     } catch (e) {
       debugPrint('FinTrack: biometrics check failed: $e');
+      return BiometricStatus.unsupported;
+    }
+  }
+
+  Future<bool> biometricsAvailable() async =>
+      await biometricStatus() == BiometricStatus.ready;
+
+  /// Opens the system screen where the user enrols a fingerprint. An app can
+  /// never enrol one itself — Android reserves that to the system settings.
+  Future<bool> openBiometricEnrollment() async {
+    try {
+      return await _system.invokeMethod<bool>('openBiometricEnrollment') ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
       return false;
     }
   }
 
-  Future<List<BiometricType>> availableBiometrics() async {
+  /// Shows the system biometric prompt. Returns a reason when it fails so
+  /// the UI can say something more useful than "it didn't work".
+  Future<BiometricResult> authenticateWithBiometrics({
+    String reason =
+        'Déverrouillez FinTrack pour accéder à vos données financières',
+  }) async {
     try {
-      return await _auth.getAvailableBiometrics();
-    } catch (_) {
-      return const [];
-    }
-  }
-
-  Future<bool> authenticateWithBiometrics() async {
-    try {
-      return await _auth.authenticate(
-        localizedReason:
-            'Déverrouillez FinTrack pour accéder à vos données financières',
+      final ok = await _auth.authenticate(
+        localizedReason: reason,
         biometricOnly: true,
         sensitiveTransaction: true,
         persistAcrossBackgrounding: true,
       );
+      return ok ? BiometricResult.success : BiometricResult.cancelled;
+    } on LocalAuthException catch (e) {
+      debugPrint('FinTrack: biometric auth failed: ${e.code} ${e.description}');
+      return switch (e.code) {
+        LocalAuthExceptionCode.noBiometricsEnrolled =>
+          BiometricResult.notEnrolled,
+        LocalAuthExceptionCode.noBiometricHardware ||
+        LocalAuthExceptionCode.biometricHardwareTemporarilyUnavailable =>
+          BiometricResult.unavailable,
+        LocalAuthExceptionCode.temporaryLockout ||
+        LocalAuthExceptionCode.biometricLockout =>
+          BiometricResult.lockedOut,
+        _ => BiometricResult.cancelled,
+      };
     } catch (e) {
       debugPrint('FinTrack: biometric auth failed: $e');
-      return false;
+      return BiometricResult.unavailable;
     }
   }
 }
+
+enum BiometricStatus { unsupported, notEnrolled, ready }
+
+enum BiometricResult { success, cancelled, notEnrolled, unavailable, lockedOut }
 
 final securityServiceProvider =
     Provider<SecurityService>((ref) => SecurityService());
 
 final biometricsAvailableProvider = FutureProvider<bool>(
   (ref) => ref.watch(securityServiceProvider).biometricsAvailable(),
+);
+
+final biometricStatusProvider = FutureProvider<BiometricStatus>(
+  (ref) => ref.watch(securityServiceProvider).biometricStatus(),
 );
 
 final hasPinProvider = FutureProvider<bool>(

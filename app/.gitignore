@@ -51,3 +51,6 @@ app.*.map.json
 .env
 .env.*
 !.env.example
+
+# Sorties Gradle (AGP 9 ecrit aussi a la racine du module android)
+/android/build/

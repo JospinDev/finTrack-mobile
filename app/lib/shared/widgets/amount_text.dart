@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/money/money.dart';
 import '../../core/money/money_format.dart';
 import '../../core/theme/app_theme.dart';
+import 'motion.dart';
 
 enum AmountSemantic {
   neutral,
@@ -132,7 +133,9 @@ class MoneyBagText extends StatelessWidget {
       crossAxisAlignment: crossAxisAlignment,
       mainAxisSize: MainAxisSize.min,
       children: [
-        AmountText(
+        // The headline figure rolls to its new value; the secondary
+        // currencies stay static so the eye lands on the main one.
+        AnimatedAmount(
           primary,
           hidden: hidden,
           style: primaryStyle ?? context.text.displaySmall,

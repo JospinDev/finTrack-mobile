@@ -30,7 +30,18 @@ enum TxType {
   receive('Argent reçu', Icons.call_received_rounded),
   refund('Remboursement', Icons.replay_rounded),
   adjustment('Correction de solde', Icons.tune_rounded),
-  reversal('Contre-passation', Icons.undo_rounded);
+  reversal('Contre-passation', Icons.undo_rounded),
+
+  /// A fee with no principal: monthly account maintenance, card fee… (v2).
+  fee('Frais', Icons.bolt_rounded),
+
+  /// Money leaving for a loan I grant, or to repay a debt I owe (v2).
+  /// Like a transfer, it moves wealth rather than spending it, so it is
+  /// excluded from expense totals.
+  debtOut('Prêt / remboursement versé', Icons.north_east_rounded),
+
+  /// Money arriving from a loan I take, or a repayment I receive (v2).
+  debtIn('Emprunt / remboursement reçu', Icons.south_west_rounded);
 
   const TxType(this.label, this.icon);
   final String label;
@@ -42,16 +53,25 @@ enum TxType {
   /// BR-008: internal transfers are neither global income nor global expense.
   bool get affectsGlobalWealth => this != TxType.transfer;
 
+  /// Cash leaves the wallet (drives the sign shown in lists).
   bool get isOutflow =>
       this == TxType.expense ||
       this == TxType.withdrawal ||
-      this == TxType.externalTransfer;
+      this == TxType.externalTransfer ||
+      this == TxType.fee ||
+      this == TxType.debtOut;
 
+  /// Cash enters the wallet (drives the sign shown in lists).
   bool get isInflow =>
       this == TxType.income ||
       this == TxType.deposit ||
       this == TxType.receive ||
-      this == TxType.refund;
+      this == TxType.refund ||
+      this == TxType.debtIn;
+
+  /// Debt movements change where money sits, not how much was earned or
+  /// spent, so reports leave them out of income and expense.
+  bool get isDebtMovement => this == TxType.debtOut || this == TxType.debtIn;
 }
 
 /// BR-010/BR-012: a posted operation is never deleted; it is voided or

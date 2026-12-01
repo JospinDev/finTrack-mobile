@@ -184,6 +184,7 @@ class FinTextField extends StatelessWidget {
     this.suffix,
     this.autofocus = false,
     this.inputFormatters,
+    this.obscure = false,
   });
 
   final TextEditingController controller;
@@ -199,10 +200,16 @@ class FinTextField extends StatelessWidget {
   final bool autofocus;
   final List<TextInputFormatter>? inputFormatters;
 
+  /// Password entry: hides the text and disables suggestions.
+  final bool obscure;
+
   @override
   Widget build(BuildContext context) => TextField(
         controller: controller,
-        maxLines: maxLines,
+        obscureText: obscure,
+        enableSuggestions: !obscure,
+        autocorrect: !obscure,
+        maxLines: obscure ? 1 : maxLines,
         keyboardType: keyboardType,
         textCapitalization: textCapitalization,
         onChanged: onChanged,

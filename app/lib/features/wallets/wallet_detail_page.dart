@@ -10,6 +10,7 @@ import '../../core/ledger/views.dart';
 import '../../core/money/money.dart';
 import '../../core/money/money_format.dart';
 import '../../core/providers/app_providers.dart';
+import '../../core/providers/feature_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/amount_text.dart';
 import '../../shared/widgets/form_fields.dart';
@@ -21,9 +22,12 @@ import '../../shared/widgets/wallet_card.dart';
 /// here rather than in a global menu: recording a movement from this wallet,
 /// and reconciling it against what the operator actually shows.
 class WalletDetailPage extends ConsumerStatefulWidget {
-  const WalletDetailPage({super.key, required this.walletId});
+  const WalletDetailPage({super.key, required this.walletId, this.heroTag});
 
   final String walletId;
+
+  /// Matches the tag of the card that was tapped, so it flies into place.
+  final String? heroTag;
 
   @override
   ConsumerState<WalletDetailPage> createState() => _WalletDetailPageState();
@@ -106,6 +110,8 @@ class _WalletDetailPageState extends ConsumerState<WalletDetailPage> {
             child: WalletCard(
               wallet: wallet,
               hidden: hidden,
+              heroTag: widget.heroTag,
+              shine: false,
               revealIdentifier: _revealIdentifier,
               onToggleIdentifier: wallet.primaryIdentifier == null
                   ? null
@@ -199,7 +205,9 @@ class _WalletDetailPageState extends ConsumerState<WalletDetailPage> {
             ),
           ),
 
-          if (s.fees.isPositive)
+          // A sentence quoting the exact fee total is itself an amount, so it
+          // only appears once balances are revealed.
+          if (s.fees.isPositive && !hidden)
             Padding(
               padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.md, Gap.xl, 0),
               child: FinCard(
@@ -222,6 +230,9 @@ class _WalletDetailPageState extends ConsumerState<WalletDetailPage> {
                 ),
               ),
             ),
+
+          // ── Monthly fee ──────────────────────────────────────────────
+          _MonthlyFeeCard(walletId: wallet.id, hidden: hidden),
 
           // ── Identity ─────────────────────────────────────────────────
           const SectionHeader('Informations'),
@@ -627,4 +638,67 @@ class _ActionButton extends StatelessWidget {
           ],
         ),
       );
+}
+
+
+/// Shows the automatic monthly charge configured on this wallet, if any.
+class _MonthlyFeeCard extends ConsumerWidget {
+  const _MonthlyFeeCard({required this.walletId, required this.hidden});
+
+  final String walletId;
+  final bool hidden;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final rule = ref.watch(walletFeeRuleProvider(walletId)).value;
+    if (rule == null || !rule.isActive) return const SizedBox.shrink();
+
+    final fee = Money(rule.amountMinor, rule.currencyCode);
+    final day = rule.dayOfMonth ?? rule.nextRunOn.day;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.md, Gap.xl, 0),
+      child: FinCard(
+        onTap: () => context.push('/wallets/$walletId/edit'),
+        child: Row(
+          children: [
+            IconChip(Icons.event_repeat_rounded,
+                color: context.feeColor, size: 44, iconSize: 20),
+            const SizedBox(width: Gap.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text('Frais mensuels',
+                            style: context.text.titleSmall),
+                      ),
+                      const SizedBox(width: Gap.sm),
+                      AmountText(
+                        fee,
+                        hidden: hidden,
+                        semantic: AmountSemantic.fee,
+                        style: context.text.labelLarge,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Pr\u00E9lev\u00E9s le ${day == 1 ? '1er' : '$day'} de chaque mois '
+                    '\u00B7 prochain : ${DateFmt.dayMonth(rule.nextRunOn)}'
+                    '${rule.occurrences > 0 ? ' \u00B7 ${rule.occurrences} d\u00E9j\u00E0 enregistr\u00E9${rule.occurrences > 1 ? 's' : ''}' : ''}',
+                    style: context.text.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded,
+                color: context.c.onSurfaceVariant),
+          ],
+        ),
+      ),
+    );
+  }
 }

@@ -202,7 +202,9 @@ class _WalletsPageState extends ConsumerState<WalletsPage> {
                   child: WalletCard(
                     wallet: wallets[i],
                     hidden: hidden,
-                    onTap: () => context.push('/wallets/${wallets[i].id}'),
+                    heroTag: WalletCard.heroTagFor('list', wallets[i].id),
+                  onTap: () => context.push('/wallets/${wallets[i].id}',
+                      extra: WalletCard.heroTagFor('list', wallets[i].id)),
                   ),
                 ),
               ),
@@ -246,9 +248,13 @@ class _WalletsPageState extends ConsumerState<WalletsPage> {
                 Expanded(
                   child: Row(
                     children: [
-                      Text(
-                        owner.isSelf ? 'Mon argent' : owner.fullName,
-                        style: context.text.titleMedium,
+                      Flexible(
+                        child: Text(
+                          owner.isSelf ? 'Mon argent' : owner.fullName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.text.titleMedium,
+                        ),
                       ),
                       const SizedBox(width: Gap.sm),
                       Text(
@@ -284,7 +290,9 @@ class _WalletsPageState extends ConsumerState<WalletsPage> {
                 wallet: entry.value[i],
                 hidden: hidden,
                 showOwner: false,
-                onTap: () => context.push('/wallets/${entry.value[i].id}'),
+                heroTag: WalletCard.heroTagFor('list', entry.value[i].id),
+              onTap: () => context.push('/wallets/${entry.value[i].id}',
+                  extra: WalletCard.heroTagFor('list', entry.value[i].id)),
               ),
             ),
           ),

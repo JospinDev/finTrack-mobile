@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,10 +7,16 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 
 import 'app_router.dart';
+import 'core/backup/drive_service.dart';
 import 'core/providers/app_providers.dart';
+import 'core/providers/feature_providers.dart';
 import 'core/security/security_service.dart';
 import 'core/theme/app_theme.dart';
 import 'features/settings/lock_screen.dart';
+
+/// Lets background jobs (automatic fees, backups) report to whichever screen
+/// is showing, without holding a BuildContext.
+final rootMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -43,6 +51,7 @@ class FinTrackApp extends ConsumerWidget {
       darkTheme: FinTheme.dark(),
       themeMode: settings.themeMode,
       routerConfig: appRouter,
+      scaffoldMessengerKey: rootMessengerKey,
       builder: (context, child) => _AppGate(child: child ?? const SizedBox()),
     );
   }
@@ -67,7 +76,10 @@ class _AppGateState extends ConsumerState<_AppGate>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _resolveInitialLock());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _resolveInitialLock();
+      _runBackgroundJobs();
+    });
   }
 
   @override
@@ -90,6 +102,7 @@ class _AppGateState extends ConsumerState<_AppGate>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       ref.read(lockProvider.notifier).onResume();
+      _runBackgroundJobs();
     } else if (state == AppLifecycleState.paused) {
       // Hide balances again whenever the app leaves the foreground, so a
       // screenshot in the task switcher does not expose them.
@@ -97,6 +110,31 @@ class _AppGateState extends ConsumerState<_AppGate>
         ref.read(balanceVisibleProvider.notifier).hide();
       }
     }
+  }
+
+  /// Catches up recurring operations (monthly bank fees on the 1st, rent…)
+  /// and, when enabled, sends the daily Drive backup. Both are idempotent:
+  /// running them on every resume can never charge or upload twice.
+  Future<void> _runBackgroundJobs() async {
+    try {
+      final report = await ref.read(recurringEngineProvider).runDue();
+      if (!report.isEmpty) {
+        final first = report.posted.first;
+        rootMessengerKey.currentState?.showSnackBar(
+          SnackBar(
+            content: Text(
+              report.count == 1
+                  ? '${first.rule.name} enregistré automatiquement'
+                  : '${report.count} opérations récurrentes enregistrées '
+                      'automatiquement',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('FinTrack: recurring run failed: $e');
+    }
+    unawaited(ref.read(driveServiceProvider).autoBackupIfDue());
   }
 
   @override
